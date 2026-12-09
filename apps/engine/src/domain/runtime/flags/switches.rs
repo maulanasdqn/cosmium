@@ -19,6 +19,18 @@ fn push_identity(f: &mut Vec<String>, p: &Profile) {
         p.identity.client_hints.platform
     ));
     f.push(format!(
+        "--cosmium-ua-platform-version={}",
+        p.identity.client_hints.platform_version
+    ));
+    f.push(format!(
+        "--cosmium-ua-arch={}",
+        p.identity.client_hints.architecture
+    ));
+    f.push(format!(
+        "--cosmium-ua-bitness={}",
+        p.identity.client_hints.bitness
+    ));
+    f.push(format!(
         "--cosmium-languages={}",
         p.locale.languages.join(",")
     ));
