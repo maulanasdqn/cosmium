@@ -27,6 +27,9 @@ probes=(
   "devicememory|deviceMemory matches profile|String(navigator.deviceMemory)|^\${hardware.device_memory_gb}$"
   "ua_platform|userAgentData.platform matches profile|(await navigator.userAgentData.getHighEntropyValues(['platform'])).platform|^\${identity.client_hints.platform}$"
   "ua_arch|userAgentData.architecture matches profile|(await navigator.userAgentData.getHighEntropyValues(['architecture'])).architecture|^\${identity.client_hints.architecture}$"
+  "ua_bitness|userAgentData.bitness matches profile|(await navigator.userAgentData.getHighEntropyValues(['bitness'])).bitness|^\${identity.client_hints.bitness}$"
+  "ua_pv|userAgentData.platformVersion matches profile|(await navigator.userAgentData.getHighEntropyValues(['platformVersion'])).platformVersion|^\${identity.client_hints.platform_version}$"
+  "ch_platform_header|Sec-CH-UA-Platform request header matches profile|(await (await fetch('/headers')).json())['sec-ch-ua-platform']|^\"\${identity.client_hints.platform}\"$"
   "webgl_vendor|UNMASKED_VENDOR_WEBGL matches profile|(()=>{const c=document.createElement('canvas').getContext('webgl');const e=c.getExtension('WEBGL_debug_renderer_info');return c.getParameter(e.UNMASKED_VENDOR_WEBGL);})()|^\${gpu.vendor}$"
   "webgl_renderer|UNMASKED_RENDERER_WEBGL matches profile|(()=>{const c=document.createElement('canvas').getContext('webgl');const e=c.getExtension('WEBGL_debug_renderer_info');return c.getParameter(e.UNMASKED_RENDERER_WEBGL);})()|^\${gpu.renderer}$"
   "webgl_no_swiftshader|WebGL renderer must NOT contain SwiftShader|(()=>{const c=document.createElement('canvas').getContext('webgl');const e=c.getExtension('WEBGL_debug_renderer_info');return c.getParameter(e.UNMASKED_RENDERER_WEBGL);})()|!SwiftShader"
@@ -118,11 +121,49 @@ js_probes+="]"
 
 sed -i.bak "s|__PROBES__|${js_probes}|" "${tmp}/probes.html"
 
+python3 - "${tmp}" > "${tmp}/port" << 'PYEOF' &
+import http.server, json, sys
+
+root = sys.argv[1]
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=root, **kwargs)
+
+    def do_GET(self):
+        if self.path != '/headers':
+            return super().do_GET()
+        body = json.dumps({k.lower(): v for k, v in self.headers.items()}).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+print(server.server_address[1], flush=True)
+server.serve_forever()
+PYEOF
+server_pid=$!
+trap 'kill "${server_pid}" 2>/dev/null; rm -rf "${tmp}"' EXIT
+for _ in $(seq 50); do
+  [[ -s "${tmp}/port" ]] && break
+  sleep 0.1
+done
+[[ -s "${tmp}/port" ]] || { log_error "Probe server did not start. Make sure python3 is installed."; exit 1; }
+port=$(cat "${tmp}/port")
+
 out_dump="${tmp}/dump.html"
 mapfile -t cosmium_flags < <(jq -r '
   [
     "--cosmium-platform=\(.identity.navigator_platform)",
     "--cosmium-ua-platform=\(.identity.client_hints.platform)",
+    "--cosmium-ua-platform-version=\(.identity.client_hints.platform_version)",
+    "--cosmium-ua-arch=\(.identity.client_hints.architecture)",
+    "--cosmium-ua-bitness=\(.identity.client_hints.bitness)",
     "--cosmium-languages=\(.locale.languages | join(","))",
     "--cosmium-timezone=\(.locale.timezone)",
     "--cosmium-hardware-concurrency=\(.hardware.hardware_concurrency)",
@@ -146,7 +187,7 @@ mapfile -t cosmium_flags < <(jq -r '
   --no-sandbox \
   --virtual-time-budget="${VIRTUAL_TIME_BUDGET_MS:-10000}" \
   --dump-dom \
-  "file://${tmp}/probes.html" > "${out_dump}" 2>/dev/null
+  "http://127.0.0.1:${port}/probes.html" > "${out_dump}" 2>/dev/null
 
 results=$(grep -oP '\{"id":[^}]+\}' "${out_dump}" || true)
 if [[ -z "${results}" ]]; then

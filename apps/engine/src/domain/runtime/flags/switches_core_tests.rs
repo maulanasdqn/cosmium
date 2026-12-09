@@ -21,6 +21,9 @@ fn emits_all_cosmium_switches() {
     let want = [
         "--cosmium-platform=Win32",
         "--cosmium-ua-platform=Windows",
+        "--cosmium-ua-platform-version=15.0.0",
+        "--cosmium-ua-arch=x86",
+        "--cosmium-ua-bitness=64",
         "--cosmium-languages=en-US,en",
         "--cosmium-hardware-concurrency=12",
         "--cosmium-device-memory=8",
