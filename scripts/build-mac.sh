@@ -112,6 +112,21 @@ PYEOF
   cd "$COSMIUM_ROOT"
   gclient runhooks 2>&1 | tail -5
   ok "Hooks complete"
+
+  if [[ "$(cat "$SRC_DIR/build/util/LASTCHANGE.committime" 2>/dev/null || echo 0)" == "0" ]]; then
+    python3 - "$SRC_DIR" "$VERSION" << 'PYEOF'
+import os, sys, time
+src, version = sys.argv[1], sys.argv[2]
+stamp = int(os.path.getmtime(os.path.join(src, 'chrome', 'VERSION')))
+util = os.path.join(src, 'build', 'util')
+with open(os.path.join(util, 'LASTCHANGE.committime'), 'w') as f:
+    f.write(str(stamp))
+with open(os.path.join(util, 'LASTCHANGE'), 'w') as f:
+    f.write(f"LASTCHANGE={'0' * 40}-refs/tags/{version}\n"
+            f"LASTCHANGE_YEAR={time.gmtime(stamp).tm_year}\n")
+PYEOF
+    ok "Set LASTCHANGE to the tarball date"
+  fi
 fi
 
 if should_run "patch"; then
