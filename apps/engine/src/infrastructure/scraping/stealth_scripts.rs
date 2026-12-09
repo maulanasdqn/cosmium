@@ -33,18 +33,19 @@ impl StealthConfig {
   def(W, 'devicePixelRatio', {dpr});
   const pf = window.__cosmiumPf;
   const origMM = W.matchMedia.bind(W);
+  const mmW = (m, v) => {{ Object.defineProperty(m, 'matches', {{ get: () => v, configurable: true }}); return m; }};
   const mmFn = function matchMedia(q) {{
     const r = origMM(q);
     const dw = /\(device-width:\s*(\d+)px\)/.exec(q);
     const dh = /\(device-height:\s*(\d+)px\)/.exec(q);
-    if (dw && parseInt(dw[1]) !== {w}) return {{ ...r, matches: false }};
-    if (dh && parseInt(dh[1]) !== {h}) return {{ ...r, matches: false }};
-    if (dw && parseInt(dw[1]) === {w}) return {{ ...r, matches: true }};
-    if (dh && parseInt(dh[1]) === {h}) return {{ ...r, matches: true }};
-    if (/prefers-color-scheme:\s*light/.test(q)) return {{ ...r, matches: true }};
-    if (/prefers-color-scheme:\s*dark/.test(q)) return {{ ...r, matches: false }};
-    if (/prefers-reduced-motion:\s*no-preference/.test(q)) return {{ ...r, matches: true }};
-    if (/prefers-reduced-motion:\s*reduce/.test(q)) return {{ ...r, matches: false }};
+    if (dw && parseInt(dw[1]) !== {w}) return mmW(r, false);
+    if (dh && parseInt(dh[1]) !== {h}) return mmW(r, false);
+    if (dw && parseInt(dw[1]) === {w}) return mmW(r, true);
+    if (dh && parseInt(dh[1]) === {h}) return mmW(r, true);
+    if (/prefers-color-scheme:\s*light/.test(q)) return mmW(r, true);
+    if (/prefers-color-scheme:\s*dark/.test(q)) return mmW(r, false);
+    if (/prefers-reduced-motion:\s*no-preference/.test(q)) return mmW(r, true);
+    if (/prefers-reduced-motion:\s*reduce/.test(q)) return mmW(r, false);
     return r;
   }};
   if (pf) pf.add(mmFn);
