@@ -43,6 +43,16 @@ pub(super) fn advanced_lie_probes() -> Vec<ProbeDef> {
             "true",
         ),
         simple(
+            "iframe_getter_hwc_native",
+            "(()=>{const f=document.getElementById('f');if(!f)return'skip';const nv=Object.getPrototypeOf(f.contentWindow.navigator);const d=Object.getOwnPropertyDescriptor(nv,'hardwareConcurrency');return String(!!d&&!!d.get&&Function.prototype.toString.call(d.get).includes('[native code]'));})()",
+            "true",
+        ),
+        simple(
+            "iframe_getter_screen_w_native",
+            "(()=>{const f=document.getElementById('f');if(!f)return'skip';const sp=Object.getPrototypeOf(f.contentWindow.screen);const d=Object.getOwnPropertyDescriptor(sp,'width');return String(!!d&&!!d.get&&Function.prototype.toString.call(d.get).includes('[native code]'));})()",
+            "true",
+        ),
+        simple(
             "matchmedia_color_gamut_srgb",
             "String(matchMedia('(color-gamut: srgb)').matches)",
             "true",

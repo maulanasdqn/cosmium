@@ -164,24 +164,23 @@
       const syncNav = ['webdriver','hardwareConcurrency','deviceMemory','languages','language','platform','pdfViewerEnabled','maxTouchPoints'];
       const syncScr = ['width','height','availWidth','availHeight','availLeft','availTop','colorDepth','pixelDepth','isExtended'];
       const syncConn = ['effectiveType','type','downlink','rtt','saveData'];
-      const lazy = (obj, prop, src) => {
-        try { Object.defineProperty(obj, prop, { get:()=>src[prop], configurable:true, enumerable:true }); } catch(_) {}
-      };
+      const ifrSynced = new WeakSet();
       Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
         get: asFn(function() {
           const w = origGet.call(this);
-          if (w) {
+          if (w && !ifrSynced.has(w)) {
+            ifrSynced.add(w);
             try {
               if (!w.chrome) w.chrome = window.chrome;
               const nv = Object.getPrototypeOf(w.navigator);
-              if (nv) for (const p of syncNav) lazy(nv, p, navigator);
+              if (nv) for (const p of syncNav) try { def(nv, p, navigator[p]); } catch(_) {}
               const sp = w.screen && Object.getPrototypeOf(w.screen);
-              if (sp) for (const p of syncScr) lazy(sp, p, screen);
+              if (sp) for (const p of syncScr) try { def(sp, p, screen[p]); } catch(_) {}
               if (w.navigator.connection && navigator.connection) {
                 const cp = Object.getPrototypeOf(w.navigator.connection);
-                if (cp) for (const p of syncConn) lazy(cp, p, navigator.connection);
+                if (cp) for (const p of syncConn) try { def(cp, p, navigator.connection[p]); } catch(_) {}
               }
-              lazy(w, 'devicePixelRatio', window);
+              try { def(w, 'devicePixelRatio', window.devicePixelRatio); } catch(_) {}
             } catch (_) {}
           }
           return w;
