@@ -128,11 +128,7 @@ const AUDIO_TEMPLATE: &str = r"(() => {
   }
   const proto = window.AudioContext && AudioContext.prototype;
   if (proto && BL > 0) {
-    try {
-      Object.defineProperty(proto, 'baseLatency', {
-        get: asFn(function baseLatency() { return BL; }), configurable: true,
-      });
-    } catch (_) {}
+    try { window.__cosmiumDef(proto, 'baseLatency', BL); } catch (_) {}
   }
 })();";
 
