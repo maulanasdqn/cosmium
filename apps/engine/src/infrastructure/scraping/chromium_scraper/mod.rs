@@ -144,6 +144,7 @@ async fn inject_js_fallback(page: &Page, cfg: &StealthConfig) {
         cfg.voices_script(),
         cfg.webgpu_script(),
         cfg.media_devices_script(),
+        cfg.notification_script(),
         cfg.inner_dimensions_script(),
         stealth::CLEANUP_SCRIPT.to_owned(),
     ];

@@ -46,6 +46,7 @@ impl StealthConfig {
   if (!proto) return;
   const d = (k, v) => Object.defineProperty(proto, k, {{ get: () => v, configurable: true, enumerable: true }});
   d('effectiveType', etype);
+  d('type', 'wifi');
   d('downlink', dl);
   d('rtt', rtt);
   d('saveData', save);

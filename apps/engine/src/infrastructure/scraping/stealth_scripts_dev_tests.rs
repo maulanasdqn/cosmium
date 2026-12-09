@@ -22,6 +22,14 @@ fn media_devices_script_contains_kinds() {
 }
 
 #[test]
+fn notification_script_overrides_request_permission() {
+    let cfg = build_stealth_config(&fixture());
+    let js = cfg.notification_script();
+    assert!(js.contains("requestPermission"));
+    assert!(js.contains("Notification.permission"));
+}
+
+#[test]
 fn inner_dimensions_script_uses_avail_sizes() {
     let cfg = build_stealth_config(&fixture());
     let js = cfg.inner_dimensions_script();

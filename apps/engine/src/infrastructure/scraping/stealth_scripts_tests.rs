@@ -40,6 +40,15 @@ fn screen_script_embeds_dimensions() {
 }
 
 #[test]
+fn screen_script_includes_is_extended_and_prefers() {
+    let cfg = build_stealth_config(&fixture());
+    let js = cfg.screen_script();
+    assert!(js.contains("isExtended"));
+    assert!(js.contains("prefers-color-scheme"));
+    assert!(js.contains("prefers-reduced-motion"));
+}
+
+#[test]
 fn browser_state_script_embeds_history_and_extensions() {
     let p = fixture();
     let cfg = build_stealth_config(&p);
