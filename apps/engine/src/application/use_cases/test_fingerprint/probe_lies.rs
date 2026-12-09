@@ -155,5 +155,16 @@ fn consistency_probes() -> Vec<ProbeDef> {
         same_in_iframe("iframe_hwc", "navigator.hardwareConcurrency"),
         same_in_iframe("iframe_platform", "navigator.platform"),
         same_in_iframe("iframe_ua", "navigator.userAgent"),
+        same_in_worker("worker_tz_offset", "new Date().getTimezoneOffset()"),
+        simple(
+            "voices_available",
+            "String(speechSynthesis.getVoices().length > 0)",
+            "true",
+        ),
+        simple(
+            "getTimezoneOffset_native_tostring",
+            "String(Function.prototype.toString.call(Date.prototype.getTimezoneOffset).includes('[native code]'))",
+            "true",
+        ),
     ]
 }

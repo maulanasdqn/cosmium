@@ -16,6 +16,7 @@ pub mod stealth_scripts;
 pub mod stealth_scripts_env;
 pub mod stealth_scripts_fp;
 pub mod stealth_scripts_hw;
+pub mod stealth_scripts_id;
 pub mod warmup;
 pub mod workflow;
 

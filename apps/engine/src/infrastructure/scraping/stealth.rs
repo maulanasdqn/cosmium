@@ -58,6 +58,10 @@ pub struct StealthConfig {
     pub battery_level: f32,
     pub battery_charging_time: f64,
     pub battery_discharging_time: f64,
+    pub voices_json: String,
+    pub webgpu_vendor: String,
+    pub webgpu_architecture: String,
+    pub webgpu_device: String,
 }
 
 impl StealthConfig {
