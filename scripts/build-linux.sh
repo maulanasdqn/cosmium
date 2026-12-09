@@ -80,6 +80,10 @@ with open(os.path.join(src, 'DEPS')) as f:
 
 paths = set(re.findall(r"^\s*'(src/[^']+)'\s*:", content, re.M))
 paths |= set(re.findall(r'^\s*"(src/[^"]+)"\s*:', content, re.M))
+scope = {'Var': lambda n: n, 'Str': str}
+exec(content, scope)
+paths -= {k for k, v in scope.get('deps', {}).items()
+          if isinstance(v, dict) and v.get('dep_type') == 'gcs'}
 
 count = 0
 for p in sorted(paths):
