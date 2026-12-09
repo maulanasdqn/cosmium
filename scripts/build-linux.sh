@@ -110,6 +110,22 @@ PYEOF
   gclient runhooks 2>&1 | tail -5
   ok "Hooks complete"
 
+  if [[ "$(cat "$SRC_DIR/build/util/LASTCHANGE.committime" 2>/dev/null || echo 0)" == "0" ]]; then
+    python3 - "$SRC_DIR" "$VERSION" << 'PYEOF'
+import os, sys, time
+
+src, version = sys.argv[1], sys.argv[2]
+stamp = int(os.path.getmtime(os.path.join(src, 'chrome', 'VERSION')))
+util = os.path.join(src, 'build', 'util')
+with open(os.path.join(util, 'LASTCHANGE.committime'), 'w') as f:
+    f.write(str(stamp))
+with open(os.path.join(util, 'LASTCHANGE'), 'w') as f:
+    f.write(f"LASTCHANGE={'0' * 40}-refs/tags/{version}\n"
+            f"LASTCHANGE_YEAR={time.gmtime(stamp).tm_year}\n")
+PYEOF
+    ok "Set LASTCHANGE to the tarball date"
+  fi
+
   if ! python3 "$SRC_DIR/tools/clang/scripts/update.py" --print-revision \
        >/dev/null 2>&1; then
     info "Downloading Clang toolchain..."
@@ -140,6 +156,42 @@ if should_run "build"; then
   export PATH="$COSMIUM_ROOT/depot_tools:$PATH"
 
   unset PKG_CONFIG_PATH PKG_CONFIG_LIBDIR
+
+  LDCONFIG="$(command -v ldconfig || echo /sbin/ldconfig)"
+  if LIB_NAMES="$("$LDCONFIG" -p 2>/dev/null | awk 'NR > 1 { print $1 }')"; then
+    MISSING_PKGS=()
+    while read -r lib pkg; do
+      grep -qxF "$lib" <<< "$LIB_NAMES" || MISSING_PKGS+=("$pkg")
+    done << 'EOF'
+libglib-2.0.so.0 libglib2.0-0
+libnss3.so libnss3
+libnspr4.so libnspr4
+libatk-1.0.so.0 libatk1.0-0
+libatk-bridge-2.0.so.0 libatk-bridge2.0-0
+libcups.so.2 libcups2
+libdrm.so.2 libdrm2
+libdbus-1.so.3 libdbus-1-3
+libxkbcommon.so.0 libxkbcommon0
+libXcomposite.so.1 libxcomposite1
+libXdamage.so.1 libxdamage1
+libXfixes.so.3 libxfixes3
+libXrandr.so.2 libxrandr2
+libgbm.so.1 libgbm1
+libpango-1.0.so.0 libpango-1.0-0
+libcairo.so.2 libcairo2
+libasound.so.2 libasound2
+libX11.so.6 libx11-6
+libX11-xcb.so.1 libx11-xcb1
+libxcb.so.1 libxcb1
+libXext.so.6 libxext6
+libexpat.so.1 libexpat1
+libxshmfence.so.1 libxshmfence1
+libgtk-3.so.0 libgtk-3-0
+libudev.so.1 libudev1
+EOF
+    [[ ${#MISSING_PKGS[@]} -eq 0 ]] || err "Host build tools cannot load missing runtime libraries. Install them: apt-get install ${MISSING_PKGS[*]}"
+    ok "Runtime libraries for host build tools found"
+  fi
 
   cd "$SRC_DIR"
 
