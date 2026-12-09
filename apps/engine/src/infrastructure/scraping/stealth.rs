@@ -62,6 +62,7 @@ pub struct StealthConfig {
     pub webgpu_vendor: String,
     pub webgpu_architecture: String,
     pub webgpu_device: String,
+    pub media_devices_json: String,
 }
 
 impl StealthConfig {
