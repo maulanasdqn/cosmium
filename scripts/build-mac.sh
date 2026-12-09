@@ -88,6 +88,10 @@ with open(os.path.join(src, 'DEPS')) as f:
     content = f.read()
 paths = set(re.findall(r"'(src/[^']+)':\s*(?:\{|'https?://)", content))
 paths |= set(re.findall(r'"(src/[^"]+)":\s*(?:\{|"https?://)', content))
+scope = {'Var': lambda n: n, 'Str': str}
+exec(content, scope)
+paths -= {k for k, v in scope.get('deps', {}).items()
+          if isinstance(v, dict) and v.get('dep_type') == 'gcs'}
 count = 0
 for p in sorted(paths):
     local = os.path.join(src, p.replace('src/', '', 1))
