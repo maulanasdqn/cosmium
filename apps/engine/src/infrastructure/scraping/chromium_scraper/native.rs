@@ -102,7 +102,15 @@ pub(super) async fn is_native_build(page: &Page, cfg: &StealthConfig) -> bool {
     let expected =
         serde_json::json!([cfg.navigator_platform, cfg.hardware_concurrency]).to_string();
     let native = raw == expected;
-    tracing::debug!(native, observed = %raw, "detected cosmium native patches");
+    if native {
+        tracing::debug!("cosmium native patches detected");
+    } else {
+        tracing::warn!(
+            observed = %raw,
+            expected = %expected,
+            "binary lacks native cosmium patches, falling back to JS injection"
+        );
+    }
     native
 }
 

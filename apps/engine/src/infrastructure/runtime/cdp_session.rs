@@ -65,6 +65,12 @@ impl BrowserSession for CdpSessionRuntime {
             builder = builder.env(k, v);
         }
 
+        let cosmium_count = spec.flags.iter().filter(|f| f.contains("cosmium-")).count();
+        tracing::debug!(
+            total = spec.flags.len(),
+            cosmium = cosmium_count,
+            "forwarding flags to browser"
+        );
         for flag in &spec.flags {
             let stripped = flag.strip_prefix("--").unwrap_or(flag);
             builder = builder.arg(stripped);
