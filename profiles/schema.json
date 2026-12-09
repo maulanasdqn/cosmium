@@ -98,6 +98,24 @@
             "charging_time_seconds": { "type": ["integer", "null"] },
             "discharging_time_seconds": { "type": ["integer", "null"] }
           }
+        },
+        "network": {
+          "type": "object",
+          "description": "navigator.connection (NetworkInformation API) values",
+          "properties": {
+            "effective_type": { "type": "string", "enum": ["slow-2g", "2g", "3g", "4g"] },
+            "downlink": { "type": "number", "minimum": 0 },
+            "rtt": { "type": "integer", "minimum": 0 },
+            "save_data": { "type": "boolean" }
+          }
+        },
+        "storage_quota_bytes": {
+          "type": "integer",
+          "description": "navigator.storage.estimate() quota in bytes"
+        },
+        "storage_usage_bytes": {
+          "type": "integer",
+          "description": "navigator.storage.estimate() usage in bytes"
         }
       }
     },

@@ -9,7 +9,6 @@
     }
   };
   Function.prototype.toString = new Proxy(nts, h);
-  Function.prototype.toString.__cosmiumProxy = true;
   pf.add(Function.prototype.toString);
 
   const asFn = (fn) => { pf.add(fn); return fn; };
@@ -22,15 +21,18 @@
       if (target.stack) target.stack = target.stack.split('\n').filter(l => !STACK_NOISE.some(n => l.includes(n))).join('\n');
     });
   }
-  const origPrepare = Error.prepareStackTrace;
-  Error.prepareStackTrace = function(err, frames) {
-    const cleaned = frames.filter(f => {
-      const name = (f.getFunctionName && f.getFunctionName()) || '';
-      const file = (f.getFileName && f.getFileName()) || '';
-      return !STACK_NOISE.some(n => name.includes(n) || file.includes(n));
+  const origStack = Object.getOwnPropertyDescriptor(Error.prototype, 'stack');
+  if (origStack) {
+    Object.defineProperty(Error.prototype, 'stack', {
+      get() {
+        const val = origStack.get ? origStack.get.call(this) : origStack.value;
+        if (typeof val !== 'string') return val;
+        return val.split('\n').filter(l => !STACK_NOISE.some(n => l.includes(n))).join('\n');
+      },
+      set(v) { if (origStack.set) origStack.set.call(this, v); },
+      configurable: true,
     });
-    return origPrepare ? origPrepare(err, cleaned) : err + '\n' + cleaned.map(f => '    at ' + f).join('\n');
-  };
+  }
 
   const AUTOMATION_VARS = [
     'callPhantom', '_phantom', '__phantomas', 'domAutomation', 'domAutomationController',
@@ -111,17 +113,23 @@
 
   const origQuery = window.Permissions && Permissions.prototype.query;
   if (origQuery) {
+    const promptPerms = new Set([
+      'geolocation','camera','microphone','midi','background-sync',
+      'ambient-light-sensor','accelerometer','gyroscope','magnetometer',
+      'clipboard-read','clipboard-write','screen-wake-lock',
+      'storage-access','window-management','local-fonts',
+    ]);
     Permissions.prototype.query = asFn(function(p) {
-      return p.name === 'notifications'
-        ? Promise.resolve({ state: Notification.permission || 'denied', onchange: null })
-        : origQuery.call(this, p);
+      if (p.name === 'notifications')
+        return Promise.resolve({ state: Notification.permission || 'default', onchange: null });
+      if (promptPerms.has(p.name))
+        return Promise.resolve({ state: 'prompt', onchange: null });
+      return origQuery.call(this, p);
     });
   }
 
   if (window.outerWidth === 0) Object.defineProperty(window, 'outerWidth', { get:()=>window.innerWidth, configurable:true });
   if (window.outerHeight === 0) Object.defineProperty(window, 'outerHeight', { get:()=>window.innerHeight+85, configurable:true });
-  if (navigator.connection && navigator.connection.rtt === 0)
-    Object.defineProperty(navigator.connection, 'rtt', { get:()=>50, configurable:true });
 
   Document.prototype.hasFocus = asFn(function(){ return true; });
   Object.defineProperty(document, 'visibilityState', { get:()=>'visible', configurable:true });
@@ -137,6 +145,12 @@
     const origSrcDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
     if (origSrcDesc && origSrcDesc.get) {
       const origGet = origSrcDesc.get;
+      const syncNav = ['webdriver','hardwareConcurrency','deviceMemory','languages','platform'];
+      const syncScr = ['width','height','availWidth','availHeight','colorDepth','pixelDepth'];
+      const syncConn = ['effectiveType','downlink','rtt','saveData'];
+      const lazy = (obj, prop, src) => {
+        try { Object.defineProperty(obj, prop, { get:()=>src[prop], configurable:true, enumerable:true }); } catch(_) {}
+      };
       Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
         get: asFn(function() {
           const w = origGet.call(this);
@@ -144,9 +158,12 @@
             try {
               if (!w.chrome) w.chrome = window.chrome;
               const nv = Object.getPrototypeOf(w.navigator);
-              if (nv && nv.webdriver !== false) {
-                try { delete nv.webdriver; } catch(_) {}
-                Object.defineProperty(nv, 'webdriver', { get:()=>false, configurable:true, enumerable:true });
+              if (nv) for (const p of syncNav) lazy(nv, p, navigator);
+              const sp = w.screen && Object.getPrototypeOf(w.screen);
+              if (sp) for (const p of syncScr) lazy(sp, p, screen);
+              if (w.navigator.connection && navigator.connection) {
+                const cp = Object.getPrototypeOf(w.navigator.connection);
+                if (cp) for (const p of syncConn) lazy(cp, p, navigator.connection);
               }
             } catch (_) {}
           }

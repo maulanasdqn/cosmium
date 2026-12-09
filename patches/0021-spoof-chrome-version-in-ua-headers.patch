@@ -14,10 +14,10 @@
 # - test: navigator.userAgent should contain Chrome/<spoofed_major>.0.0.0
 #         Sec-CH-UA should show "Google Chrome";v="<spoofed_major>"
 diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
-index 418015ba2a..5ced816787 100644
+index 1ebb2deb65..55caa79441 100644
 --- a/components/embedder_support/user_agent_utils.cc
 +++ b/components/embedder_support/user_agent_utils.cc
-@@ -154,6 +154,26 @@ const std::string& GetWindowsPlatformVersion() {
+@@ -150,6 +150,26 @@ const std::string& GetWindowsPlatformVersion() {
  }
  #endif  // BUILDFLAG(IS_WIN)
  
@@ -44,7 +44,7 @@ index 418015ba2a..5ced816787 100644
  const blink::UserAgentBrandList GetUserAgentBrandList(
      const std::string& major_version,
      const std::string& full_version,
-@@ -182,8 +202,8 @@ const blink::UserAgentBrandList GetUserAgentBrandList(
+@@ -178,8 +198,8 @@ const blink::UserAgentBrandList GetUserAgentBrandList(
  // GetVersionNumber()
  const blink::UserAgentBrandList GetUserAgentBrandMajorVersionListInternal(
      std::optional<blink::UserAgentBrandVersion> additional_brand_version) {
@@ -55,7 +55,7 @@ index 418015ba2a..5ced816787 100644
                                 blink::UserAgentBrandVersionType::kMajorVersion,
                                 additional_brand_version);
  }
-@@ -204,8 +224,8 @@ bool ShouldSendUserAgentUnifiedPlatform() {
+@@ -200,8 +220,8 @@ bool ShouldSendUserAgentUnifiedPlatform() {
  // GetVersionNumber()
  const blink::UserAgentBrandList GetUserAgentBrandFullVersionListInternal(
      std::optional<blink::UserAgentBrandVersion> additional_brand_version) {
@@ -66,22 +66,21 @@ index 418015ba2a..5ced816787 100644
                                 blink::UserAgentBrandVersionType::kFullVersion,
                                 additional_brand_version);
  }
-@@ -457,11 +477,9 @@ std::string BuildOSCpuInfo(
+@@ -462,10 +482,9 @@ std::string GetUserAgentInternal() {
  }  // namespace
  
  std::string GetProductAndVersion() {
 -  return base::FeatureList::IsEnabled(
 -             blink::features::kReduceUserAgentMinorVersion)
 -             ? version_info::GetProductNameAndVersionForReducedUserAgent()
--             : std::string(
--                   version_info::GetProductNameAndVersionForUserAgent());
+-             : version_info::GetProductNameAndVersionForUserAgent();
 +  // Cosmium: report the spoofed major in the reduced form real Chrome sends,
 +  // Chrome/<major>.0.0.0, never the unreduced build number.
 +  return "Chrome/" + CosmiumSpoofedMajorVersion() + ".0.0.0";
  }
  
  std::optional<std::string> GetUserAgentFromCommandLine() {
-@@ -688,7 +706,7 @@ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
+@@ -659,7 +678,7 @@ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
    // High entropy client hints.
    metadata.brand_full_version_list =
        GetUserAgentBrandFullVersionListInternal(std::nullopt);

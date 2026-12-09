@@ -71,6 +71,17 @@ pub fn build_stealth_config(p: &Profile) -> StealthConfig {
         webgl_vendor: p.gpu.vendor.clone(),
         webgl_renderer: p.gpu.renderer.clone(),
         audio_base_latency: p.audio.base_latency,
+        connection_effective_type: p
+            .hardware
+            .network
+            .as_ref()
+            .map_or_else(|| "4g".to_owned(), |n| n.effective_type.clone()),
+        connection_downlink: p.hardware.network.as_ref().map_or(10.0, |n| n.downlink),
+        connection_rtt: p.hardware.network.as_ref().map_or(50, |n| n.rtt),
+        connection_save_data: p.hardware.network.as_ref().is_some_and(|n| n.save_data),
+        storage_quota: p.hardware.storage_quota_bytes.unwrap_or(299_804_325_552),
+        storage_usage: p.hardware.storage_usage_bytes.unwrap_or(82_345_127),
+        max_touch_points: p.hardware.max_touch_points,
     }
 }
 

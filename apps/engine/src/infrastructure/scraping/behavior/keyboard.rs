@@ -4,11 +4,18 @@ use chromiumoxide::Page;
 use chromiumoxide::cdp::browser_protocol::input::{DispatchKeyEventParams, DispatchKeyEventType};
 use rand::Rng;
 
-const BASE_DELAY_MIN_MS: u64 = 45;
-const BASE_DELAY_MAX_MS: u64 = 130;
+const IKI_MIN_MS: u64 = 45;
+const IKI_MAX_MS: u64 = 130;
+const HOLD_MIN_MS: u64 = 30;
+const HOLD_MAX_MS: u64 = 80;
 const PAUSE_CHANCE: f64 = 0.08;
 const PAUSE_MIN_MS: u64 = 200;
 const PAUSE_MAX_MS: u64 = 500;
+const FAST_DIGRAPHS: &[&str] = &[
+    "th", "he", "in", "er", "an", "re", "on", "at", "en", "nd", "ti", "es", "or", "te", "of", "it",
+    "al", "ar", "st", "to", "nt", "is", "ng",
+];
+const DIGRAPH_SPEEDUP_MS: u64 = 20;
 
 fn char_to_code(ch: char) -> (String, i64) {
     match ch {
@@ -58,7 +65,7 @@ const fn key_evt(
     }
 }
 
-async fn type_char(page: &Page, ch: char) {
+async fn type_char(page: &Page, ch: char, hold_ms: u64) {
     let (code, vk) = char_to_code(ch);
     let key_str = ch.to_string();
 
@@ -82,6 +89,8 @@ async fn type_char(page: &Page, ch: char) {
     );
     let _ = page.execute(chr).await;
 
+    tokio::time::sleep(Duration::from_millis(hold_ms)).await;
+
     let up = key_evt(
         DispatchKeyEventType::KeyUp,
         Some(key_str),
@@ -93,27 +102,47 @@ async fn type_char(page: &Page, ch: char) {
     let _ = page.execute(up).await;
 }
 
-fn plan_delays(len: usize) -> Vec<u64> {
+fn is_fast_digraph(a: char, b: char) -> bool {
+    let pair = [a.to_ascii_lowercase() as u8, b.to_ascii_lowercase() as u8];
+    FAST_DIGRAPHS.iter().any(|d| d.as_bytes() == pair)
+}
+
+struct KeyPlan {
+    iki: u64,
+    hold: u64,
+}
+
+fn plan_keystrokes(chars: &[char]) -> Vec<KeyPlan> {
     let mut rng = rand::rng();
-    (0..len)
-        .map(|_| {
-            let base = rng.random_range(BASE_DELAY_MIN_MS..=BASE_DELAY_MAX_MS);
-            let extra = if rng.random_bool(PAUSE_CHANCE) {
-                rng.random_range(PAUSE_MIN_MS..=PAUSE_MAX_MS)
-            } else {
-                0
-            };
-            base + extra
+    chars
+        .iter()
+        .enumerate()
+        .map(|(i, ch)| {
+            let mut iki = rng.random_range(IKI_MIN_MS..=IKI_MAX_MS);
+            if i > 0 {
+                if let Some(&prev) = chars.get(i - 1) {
+                    if is_fast_digraph(prev, *ch) {
+                        iki = iki.saturating_sub(DIGRAPH_SPEEDUP_MS);
+                    }
+                }
+            }
+            if rng.random_bool(PAUSE_CHANCE) {
+                iki += rng.random_range(PAUSE_MIN_MS..=PAUSE_MAX_MS);
+            }
+            KeyPlan {
+                iki,
+                hold: rng.random_range(HOLD_MIN_MS..=HOLD_MAX_MS),
+            }
         })
         .collect()
 }
 
 pub async fn type_text(page: &Page, text: &str) {
     let chars: Vec<char> = text.chars().collect();
-    let delays = plan_delays(chars.len());
-    for (ch, delay) in chars.into_iter().zip(delays) {
-        type_char(page, ch).await;
-        tokio::time::sleep(Duration::from_millis(delay)).await;
+    let plans = plan_keystrokes(&chars);
+    for (ch, plan) in chars.into_iter().zip(plans) {
+        type_char(page, ch, plan.hold).await;
+        tokio::time::sleep(Duration::from_millis(plan.iki)).await;
     }
 }
 
@@ -134,6 +163,7 @@ pub async fn clear_field(page: &Page, selector: &str) {
         Some(vec!["deleteBackward".into()]),
     );
     let _ = page.execute(del).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
 
     let del_up = key_evt(
         DispatchKeyEventType::KeyUp,

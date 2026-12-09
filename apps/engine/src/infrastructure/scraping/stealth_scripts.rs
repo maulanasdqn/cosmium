@@ -89,19 +89,23 @@ impl StealthConfig {
         format!(
             r"(() => {{
   const loc = {locale}; const tz = {tz};
-  const wrap = (Ctor) => {{
+  const wrap = (Ctor, injectTz) => {{
     const Orig = Ctor;
     return function(...args) {{
       if (args.length === 0 || args[0] === undefined) args[0] = loc;
+      if (injectTz && tz) {{
+        const opts = args[1] && typeof args[1] === 'object' ? args[1] : {{}};
+        if (!opts.timeZone) {{ opts.timeZone = tz; args[1] = opts; }}
+      }}
       return new Orig(...args);
     }};
   }};
-  Intl.DateTimeFormat = wrap(Intl.DateTimeFormat);
-  Intl.NumberFormat = wrap(Intl.NumberFormat);
-  if (Intl.ListFormat) Intl.ListFormat = wrap(Intl.ListFormat);
-  if (Intl.RelativeTimeFormat) Intl.RelativeTimeFormat = wrap(Intl.RelativeTimeFormat);
-  if (Intl.DisplayNames) Intl.DisplayNames = wrap(Intl.DisplayNames);
-  if (Intl.PluralRules) Intl.PluralRules = wrap(Intl.PluralRules);
+  Intl.DateTimeFormat = wrap(Intl.DateTimeFormat, true);
+  Intl.NumberFormat = wrap(Intl.NumberFormat, false);
+  if (Intl.ListFormat) Intl.ListFormat = wrap(Intl.ListFormat, false);
+  if (Intl.RelativeTimeFormat) Intl.RelativeTimeFormat = wrap(Intl.RelativeTimeFormat, false);
+  if (Intl.DisplayNames) Intl.DisplayNames = wrap(Intl.DisplayNames, false);
+  if (Intl.PluralRules) Intl.PluralRules = wrap(Intl.PluralRules, false);
 }})();",
             locale = q(&self.locale),
             tz = q(&self.timezone),
@@ -167,3 +171,7 @@ impl StealthConfig {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "stealth_scripts_tests.rs"]
+mod tests;

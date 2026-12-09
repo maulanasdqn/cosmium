@@ -1,12 +1,12 @@
 diff --git a/third_party/blink/renderer/core/frame/navigator_ua_data.cc b/third_party/blink/renderer/core/frame/navigator_ua_data.cc
-index 36372552ca..e7e17d5ff0 100644
+index 8f5bceca3a..7cafdc2a2b 100644
 --- a/third_party/blink/renderer/core/frame/navigator_ua_data.cc
 +++ b/third_party/blink/renderer/core/frame/navigator_ua_data.cc
-@@ -62,7 +62,19 @@ void NavigatorUAData::SetMobile(bool mobile) {
+@@ -59,7 +59,19 @@ void NavigatorUAData::SetMobile(bool mobile) {
  }
  
- void NavigatorUAData::SetPlatform(const String& brand, const String& version) {
--  platform_ = brand;
+ void NavigatorUAData::SetPlatform(String brand, String version) {
+-  platform_ = std::move(brand);
 +  // cosmium: override the stored value rather than only the platform()
 +  // accessor. getHighEntropyValues() reads the platform_ member directly, so
 +  // hooking the accessor alone left navigator.userAgentData.platform spoofed
@@ -18,8 +18,8 @@ index 36372552ca..e7e17d5ff0 100644
 +    platform_ = String::FromUtf8(
 +        cosmium_cmd->GetSwitchValueASCII("cosmium-ua-platform"));
 +  } else {
-+    platform_ = brand;
++    platform_ = std::move(brand);
 +  }
-   platform_version_ = version;
+   platform_version_ = std::move(version);
  }
  

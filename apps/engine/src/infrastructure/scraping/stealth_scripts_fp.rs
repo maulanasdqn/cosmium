@@ -13,6 +13,21 @@ const WEBGL_TEMPLATE: &str = r"(() => {
       if (p === 37446) return R;
       return orig.call(this, p);
     });
+    const origSPF = proto.getShaderPrecisionFormat;
+    if (origSPF) {
+      proto.getShaderPrecisionFormat = asFn(function getShaderPrecisionFormat(st, pt) {
+        const r = origSPF.call(this, st, pt);
+        if (!r) return r;
+        const isFloat = pt >= 0x8DF0 && pt <= 0x8DF2;
+        const obj = Object.create(WebGLShaderPrecisionFormat.prototype);
+        Object.defineProperties(obj, {
+          rangeMin:  { value: isFloat ? 127 : 31, enumerable: true },
+          rangeMax:  { value: isFloat ? 127 : 30, enumerable: true },
+          precision: { value: isFloat ? 23 : 0,   enumerable: true },
+        });
+        return obj;
+      });
+    }
   };
   patch(window.WebGLRenderingContext && WebGLRenderingContext.prototype);
   patch(window.WebGL2RenderingContext && WebGL2RenderingContext.prototype);

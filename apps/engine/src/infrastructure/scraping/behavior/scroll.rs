@@ -8,8 +8,7 @@ use rand::Rng;
 
 use super::Point;
 
-const DELTA_MIN: f64 = 40.0;
-const DELTA_MAX: f64 = 120.0;
+const WHEEL_TICK: f64 = 100.0;
 const PIXELS_PER_SCROLL: f64 = 600.0;
 
 struct ScrollPlan {
@@ -27,11 +26,15 @@ fn plan_scroll(distance: f64) -> ScrollPlan {
 
     while scrolled.partial_cmp(&total) == Some(std::cmp::Ordering::Less) {
         let remaining = total - scrolled;
-        let base_delta = rng.random_range(DELTA_MIN..=DELTA_MAX);
-        let step = base_delta.min(remaining);
+        let notches: u32 = if remaining > WHEEL_TICK * 2.0 {
+            rng.random_range(1u32..=3)
+        } else {
+            1
+        };
+        let step = (f64::from(notches) * WHEEL_TICK).min(remaining);
         deltas.push(step * direction);
         scrolled += step;
-        let tick = rng.random_range(25u64..=60);
+        let tick = rng.random_range(30u64..=70);
         let extra = if rng.random_bool(0.12) {
             rng.random_range(150u64..=400)
         } else {

@@ -17,10 +17,10 @@ index 151d098032..23b353ea5c 100644
        infobars::InfoBarDelegate::AUTOMATION_INFOBAR_DELEGATE);
    if (is_migrated) {
 diff --git a/chrome/test/chromedriver/chrome/devtools_client_impl.cc b/chrome/test/chromedriver/chrome/devtools_client_impl.cc
-index 64dfc3decf..7561dfc4ce 100644
+index aafdeeb0e1..f9d97c2ea7 100644
 --- a/chrome/test/chromedriver/chrome/devtools_client_impl.cc
 +++ b/chrome/test/chromedriver/chrome/devtools_client_impl.cc
-@@ -585,13 +585,15 @@ Status DevToolsClientImpl::SetUpDevTools() {
+@@ -586,14 +586,16 @@ Status DevToolsClientImpl::SetUpDevTools() {
      base::DictValue params;
      std::string script =
          "(function () {"
@@ -28,6 +28,7 @@ index 64dfc3decf..7561dfc4ce 100644
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Object = window.Object;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Promise = window.Promise;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Proxy = window.Proxy;"
+-        "window.cdc_adoQpoasnfa76pfcZLmcfl_ShadowRoot = window.ShadowRoot;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Symbol = window.Symbol;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_JSON = window.JSON;"
 -        "window.cdc_adoQpoasnfa76pfcZLmcfl_Window = window.Window;"
@@ -37,6 +38,7 @@ index 64dfc3decf..7561dfc4ce 100644
 +        "s.Object = window.Object;"
 +        "s.Promise = window.Promise;"
 +        "s.Proxy = window.Proxy;"
++        "s.ShadowRoot = window.ShadowRoot;"
 +        "s.Symbol = window.Symbol;"
 +        "s.JSON = window.JSON;"
 +        "s.Window = window.Window;"
@@ -71,10 +73,10 @@ index e99f0c78dd..ee34144c4c 100644
  };
  
 diff --git a/chrome/test/chromedriver/js/call_function.js b/chrome/test/chromedriver/js/call_function.js
-index 0f5c94fada..490400ff61 100644
+index 95a9946874..5436d6c7a1 100644
 --- a/chrome/test/chromedriver/js/call_function.js
 +++ b/chrome/test/chromedriver/js/call_function.js
-@@ -39,6 +39,10 @@ const W3C_ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
+@@ -41,6 +41,10 @@ const W3C_ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
  const FRAME_KEY = 'frame-075b-4da1-b6ba-e579c2d3230a';
  const WINDOW_KEY = 'window-fcc6-11e5-b4f8-330a88ab9d7f';
  
@@ -85,7 +87,16 @@ index 0f5c94fada..490400ff61 100644
  const REF_KEYS = [
      W3C_ELEMENT_KEY,
      SHADOW_ROOT_KEY,
-@@ -74,7 +78,7 @@ function newError(message, code) {
+@@ -57,7 +61,7 @@ const REF_KEYS = [
+ var w3cEnabled = false;
+ 
+ const ShadowRootConstructor =
+-    window.cdc_adoQpoasnfa76pfcZLmcfl_ShadowRoot || window.ShadowRoot;
++    __cdcStash.ShadowRoot || window.ShadowRoot;
+ 
+ /**
+  * True if shadow dom is enabled.
+@@ -110,7 +114,7 @@ function isShadowRootReferenceNode(node) {
  }
  
  function isNodeReachable(node) {
@@ -94,7 +105,7 @@ index 0f5c94fada..490400ff61 100644
    const nodeRoot = getNodeRootThroughAnyShadows(node);
    return (nodeRoot == document.documentElement.parentNode)
        || (nodeRoot instanceof Window);
-@@ -138,7 +142,7 @@ function isElement(value) {
+@@ -174,7 +178,7 @@ function isElement(value) {
   * @return {boolean} True if value is an iterable collection.
   */
  function isCollection(value) {
@@ -103,7 +114,7 @@ index 0f5c94fada..490400ff61 100644
    return (typeof value[Symbol.iterator] === 'function') &&
        ('length' in value) &&
        (typeof value.length === 'number');
-@@ -167,7 +171,7 @@ function cloneWithAlgorithm(item, seen, algo, nodes) {
+@@ -203,7 +207,7 @@ function cloneWithAlgorithm(item, seen, algo, nodes) {
    }
  
    if (isCollection(item)) {
@@ -112,7 +123,7 @@ index 0f5c94fada..490400ff61 100644
      tmp = new Array(item.length);
      for (let i = 0; i < item.length; ++i)
        tmp[i] = maybeCopyProperty(i);
-@@ -214,7 +218,7 @@ function serializationGuard(object) {
+@@ -250,7 +254,7 @@ function serializationGuard(object) {
        return undefined;
      }
    }
@@ -121,7 +132,7 @@ index 0f5c94fada..490400ff61 100644
    return new Proxy(object, handler);
  }
  
-@@ -262,10 +266,12 @@ function preprocessResult(item, seen, nodes) {
+@@ -298,10 +302,12 @@ function preprocessResult(item, seen, nodes) {
      return serializationGuard(ret);
    }
  
@@ -136,7 +147,7 @@ index 0f5c94fada..490400ff61 100644
          || WindowProxy;
    } catch {
      is_oopif = true;
-@@ -370,11 +376,11 @@ function callFunction(func, args, w3c, nodes) {
+@@ -414,11 +420,11 @@ function callFunction(func, args, w3c, nodes) {
        status: error.code || StatusCode.JAVA_SCRIPT_ERROR,
        value: error.message || error
      });
@@ -150,7 +161,7 @@ index 0f5c94fada..490400ff61 100644
    let unwrappedArgs = null;
    try {
      unwrappedArgs = resolveReferences(args, nodes);
-@@ -390,7 +396,7 @@ function callFunction(func, args, w3c, nodes) {
+@@ -434,7 +440,7 @@ function callFunction(func, args, w3c, nodes) {
          status: 0,
          value: preprocessResult(result, [], ret_nodes)
        };
@@ -160,20 +171,20 @@ index 0f5c94fada..490400ff61 100644
      }).catch(buildError);
    } catch (error) {
 diff --git a/chrome/test/chromedriver/js/execute_async_script.js b/chrome/test/chromedriver/js/execute_async_script.js
-index 9fec859aae..527a860109 100644
+index a085cf88c7..5222453ab9 100644
 --- a/chrome/test/chromedriver/js/execute_async_script.js
 +++ b/chrome/test/chromedriver/js/execute_async_script.js
-@@ -32,7 +32,9 @@ var StatusCode = {
- * being garbage collected.
+@@ -29,7 +29,9 @@ var StatusCode = {
+ *     be supplied to the script.
  */
- async function executeAsyncScript(script, args, isUserSupplied, timeout) {
+ async function executeAsyncScript(script, args, isUserSupplied) {
 -  const Promise = window.cdc_adoQpoasnfa76pfcZLmcfl_Promise || window.Promise;
 +  // Cosmium: use Symbol-keyed stash for pristine builtins
 +  const __cdcStash = window[Symbol.for('__cdc_stash')] || {};
 +  const Promise = __cdcStash.Promise || window.Promise;
+   const promiseResolve = Promise.resolve.bind(Promise);
+   const promiseThen = Function.prototype.call.bind(Promise.prototype.then);
    function isThenable(value) {
-     return typeof value === 'object' && typeof value.then === 'function';
-   }
 diff --git a/chrome/test/chromedriver/js/execute_script.js b/chrome/test/chromedriver/js/execute_script.js
 index 52ec5b3ccc..7cb30f352b 100644
 --- a/chrome/test/chromedriver/js/execute_script.js
@@ -190,15 +201,16 @@ index 52ec5b3ccc..7cb30f352b 100644
    } catch (e) {
      return Promise.reject(e);
 diff --git a/chrome/test/chromedriver/js/test.js b/chrome/test/chromedriver/js/test.js
-index f0ceeea68f..ceb9e8c5b3 100644
+index d32c8d8f45..f202861db8 100644
 --- a/chrome/test/chromedriver/js/test.js
 +++ b/chrome/test/chromedriver/js/test.js
-@@ -94,6 +94,11 @@ window.addEventListener('load', function() {
+@@ -94,7 +94,12 @@ window.addEventListener('load', function() {
    runTests();
  });
  
 -window.cdc_adoQpoasnfa76pfcZLmcfl_Array = window.Array;
 -window.cdc_adoQpoasnfa76pfcZLmcfl_Promise = window.Promise;
+-window.cdc_adoQpoasnfa76pfcZLmcfl_ShadowRoot = window.ShadowRoot;
 -window.cdc_adoQpoasnfa76pfcZLmcfl_Symbol = window.Symbol;
 +// Cosmium: set up Symbol-keyed stash matching devtools_client_impl.cc
 +(function() {
@@ -206,6 +218,7 @@ index f0ceeea68f..ceb9e8c5b3 100644
 +  var s = window[k] = Object.create(null);
 +  s.Array = window.Array;
 +  s.Promise = window.Promise;
++  s.ShadowRoot = window.ShadowRoot;
 +  s.Symbol = window.Symbol;
 +})();
 diff --git a/chrome/test/chromedriver/test/devtools_client_impl_integrationtest.cc b/chrome/test/chromedriver/test/devtools_client_impl_integrationtest.cc
@@ -224,10 +237,10 @@ index 0536c54a0a..589fd5f98a 100644
          "Runtime.evaluate", params, &timeout, &result);
      EXPECT_TRUE(StatusOk(status));
 diff --git a/content/browser/devtools/protocol/browser_handler.cc b/content/browser/devtools/protocol/browser_handler.cc
-index 6c6f62cce6..a5167da139 100644
+index 7b41adf4e4..fecce3aa25 100644
 --- a/content/browser/devtools/protocol/browser_handler.cc
 +++ b/content/browser/devtools/protocol/browser_handler.cc
-@@ -675,22 +675,12 @@ Response BrowserHandler::GetHistogram(
+@@ -677,22 +677,12 @@ Response BrowserHandler::GetHistogram(
  Response BrowserHandler::GetBrowserCommandLine(
      std::unique_ptr<protocol::Array<std::string>>* arguments) {
    *arguments = std::make_unique<protocol::Array<std::string>>();
@@ -257,10 +270,10 @@ index 6c6f62cce6..a5167da139 100644
  
  Response BrowserHandler::AddMockCamera(const std::string& device_id) {
 diff --git a/third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc b/third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc
-index 775f71b0ac..472efac2df 100644
+index e261ee5e96..3823369573 100644
 --- a/third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc
 +++ b/third_party/blink/renderer/core/inspector/inspector_emulation_agent.cc
-@@ -1221,9 +1221,11 @@ protocol::Response InspectorEmulationAgent::setDisabledImageTypes(
+@@ -1232,9 +1232,11 @@ protocol::Response InspectorEmulationAgent::setDisabledImageTypes(
  
  protocol::Response InspectorEmulationAgent::setAutomationOverride(
      bool enabled) {
@@ -275,7 +288,7 @@ index 775f71b0ac..472efac2df 100644
    return protocol::Response::Success();
  }
  
-@@ -1268,7 +1270,9 @@ InspectorEmulationAgent::setSmallViewportHeightDifferenceOverride(
+@@ -1279,7 +1281,9 @@ InspectorEmulationAgent::setSmallViewportHeightDifferenceOverride(
  }
  
  void InspectorEmulationAgent::ApplyAutomationOverride(bool& enabled) const {
@@ -287,10 +300,10 @@ index 775f71b0ac..472efac2df 100644
  
  }  // namespace blink
 diff --git a/v8/src/runtime/runtime-debug.cc b/v8/src/runtime/runtime-debug.cc
-index 61b7702ae8..75094cf80b 100644
+index 9e22a8468c..704d877958 100644
 --- a/v8/src/runtime/runtime-debug.cc
 +++ b/v8/src/runtime/runtime-debug.cc
-@@ -177,14 +177,12 @@ RUNTIME_FUNCTION(Runtime_DebugBreakAtEntry) {
+@@ -172,14 +172,12 @@ RUNTIME_FUNCTION(Runtime_DebugBreakAtEntry) {
  RUNTIME_FUNCTION(Runtime_HandleDebuggerStatement) {
    SealHandleScope shs(isolate);
    DCHECK_EQ(0, args.length());

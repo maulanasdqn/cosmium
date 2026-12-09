@@ -8,6 +8,9 @@ mod media;
 mod tests;
 
 #[cfg(test)]
+mod tests_network;
+
+#[cfg(test)]
 mod tests_voice;
 
 use super::Profile;
@@ -65,6 +68,8 @@ pub fn validate(profile: &Profile) -> Vec<Diagnostic> {
     out.extend(device::ram_cores_plausible(profile));
     out.extend(fonts::platform_staples_present(profile));
     out.extend(fonts::no_cross_platform_leak(profile));
+    out.extend(device::network_fields(profile));
+    out.extend(device::storage_quota(profile));
     out.extend(media::media_devices(profile));
     out
 }
