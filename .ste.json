@@ -1,0 +1,13 @@
+{
+  "lexicon": "LEXICON.md",
+  "exclude": [
+    "patches/*",
+    "profiles/*",
+    "target/*",
+    "scripts/*",
+    "docs/*",
+    ".claude/skills/*",
+    ".github/*",
+    "*.lock"
+  ]
+}
