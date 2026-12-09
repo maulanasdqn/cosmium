@@ -71,3 +71,29 @@ fn detects_implausible_storage_quota() {
             .any(|d| d.severity == Severity::Warning && d.field == "hardware.storage_quota_bytes")
     );
 }
+
+#[test]
+fn detects_battery_level_out_of_range() {
+    let mut p = fixture();
+    if let Some(bat) = p.hardware.battery.as_mut() {
+        bat.level = 1.5;
+    }
+    let diags = validate(&p);
+    assert!(
+        diags
+            .iter()
+            .any(|d| d.severity == Severity::Error && d.field == "hardware.battery.level")
+    );
+}
+
+#[test]
+fn detects_discharging_time_while_charging() {
+    let mut p = fixture();
+    if let Some(bat) = p.hardware.battery.as_mut() {
+        bat.charging = true;
+        bat.discharging_time_seconds = Some(14400);
+    }
+    let diags = validate(&p);
+    assert!(diags.iter().any(|d| d.severity == Severity::Warning
+        && d.field == "hardware.battery.discharging_time_seconds"));
+}

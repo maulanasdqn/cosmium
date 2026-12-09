@@ -3,41 +3,16 @@ use crate::infrastructure::scraping::stealth::StealthConfig;
 
 pub fn build_stealth_config(p: &Profile) -> StealthConfig {
     let ch = &p.identity.client_hints;
-    let full_ver = p
-        .chrome_version
-        .clone()
-        .unwrap_or_else(|| extract_chrome_version(&p.identity.user_agent));
-
-    let generated = crate::domain::runtime::chrome_brands(&full_ver);
-    let to_json = |list: &[crate::domain::runtime::BrandVersion]| {
-        list.iter()
-            .map(|b| serde_json::json!({"brand": b.brand, "version": b.version}))
-            .collect::<Vec<_>>()
-    };
-    let brands = to_json(&generated.major);
-    let fvl = to_json(&generated.full);
-
+    let (brands_json, fvl_json, full_ver) = brand_jsons(p);
     let seed_hex: String = p.canvas_noise.seed.chars().take(8).collect();
     let noise_seed = u32::from_str_radix(&seed_hex, 16).unwrap_or(0xDEAD_BEEF);
-
     let locale = p.locale.languages.first().cloned().unwrap_or_default();
     let ua = crate::domain::runtime::user_agent_for(p);
-
-    let ext_entries: Vec<serde_json::Value> = p
-        .browser_state
-        .extensions
-        .iter()
-        .map(|e| {
-            serde_json::json!({
-                "id": e.id, "name": e.name, "version": e.version,
-                "type": "extension", "enabled": true, "mayDisable": true,
-            })
-        })
-        .collect();
+    let extensions_json = extensions_json(p);
 
     StealthConfig {
-        brands_json: serde_json::to_string(&brands).unwrap_or_default(),
-        full_version_list_json: serde_json::to_string(&fvl).unwrap_or_default(),
+        brands_json,
+        full_version_list_json: fvl_json,
         platform: ch.platform.clone(),
         navigator_platform: p.identity.navigator_platform.clone(),
         platform_version: ch.platform_version.clone(),
@@ -64,7 +39,7 @@ pub fn build_stealth_config(p: &Profile) -> StealthConfig {
         ),
         history_length: p.browser_state.history_length,
         download_count: p.browser_state.download_count,
-        extensions_json: serde_json::to_string(&ext_entries).unwrap_or_default(),
+        extensions_json,
         languages_json: serde_json::to_string(&p.locale.languages).unwrap_or_default(),
         hardware_concurrency: p.hardware.hardware_concurrency,
         device_memory: p.hardware.device_memory_gb,
@@ -82,7 +57,63 @@ pub fn build_stealth_config(p: &Profile) -> StealthConfig {
         storage_quota: p.hardware.storage_quota_bytes.unwrap_or(299_804_325_552),
         storage_usage: p.hardware.storage_usage_bytes.unwrap_or(82_345_127),
         max_touch_points: p.hardware.max_touch_points,
+        battery_charging: p.hardware.battery.as_ref().is_none_or(|b| b.charging),
+        battery_level: p.hardware.battery.as_ref().map_or(1.0, |b| b.level),
+        battery_charging_time: bat_time(
+            p.hardware
+                .battery
+                .as_ref()
+                .and_then(|b| b.charging_time_seconds),
+            0.0,
+        ),
+        battery_discharging_time: bat_time(
+            p.hardware
+                .battery
+                .as_ref()
+                .and_then(|b| b.discharging_time_seconds),
+            f64::INFINITY,
+        ),
     }
+}
+
+fn brand_jsons(p: &Profile) -> (String, String, String) {
+    let full_ver = p
+        .chrome_version
+        .clone()
+        .unwrap_or_else(|| extract_chrome_version(&p.identity.user_agent));
+    let generated = crate::domain::runtime::chrome_brands(&full_ver);
+    let to_json = |list: &[crate::domain::runtime::BrandVersion]| {
+        let v: Vec<_> = list
+            .iter()
+            .map(|b| serde_json::json!({"brand": b.brand, "version": b.version}))
+            .collect();
+        serde_json::to_string(&v).unwrap_or_default()
+    };
+    (
+        to_json(&generated.major),
+        to_json(&generated.full),
+        full_ver,
+    )
+}
+
+fn extensions_json(p: &Profile) -> String {
+    let entries: Vec<serde_json::Value> = p
+        .browser_state
+        .extensions
+        .iter()
+        .map(|e| {
+            serde_json::json!({
+                "id": e.id, "name": e.name, "version": e.version,
+                "type": "extension", "enabled": true, "mayDisable": true,
+            })
+        })
+        .collect();
+    serde_json::to_string(&entries).unwrap_or_default()
+}
+
+fn bat_time(seconds: Option<u64>, default: f64) -> f64 {
+    #[expect(clippy::cast_precision_loss, reason = "battery times are small enough")]
+    seconds.map_or(default, |s| s as f64)
 }
 
 fn extract_chrome_version(ua: &str) -> String {

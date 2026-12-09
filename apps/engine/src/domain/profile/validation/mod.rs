@@ -70,6 +70,7 @@ pub fn validate(profile: &Profile) -> Vec<Diagnostic> {
     out.extend(fonts::no_cross_platform_leak(profile));
     out.extend(device::network_fields(profile));
     out.extend(device::storage_quota(profile));
+    out.extend(device::battery_fields(profile));
     out.extend(media::media_devices(profile));
     out
 }

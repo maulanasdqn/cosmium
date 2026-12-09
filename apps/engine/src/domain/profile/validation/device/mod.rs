@@ -9,7 +9,8 @@ mod webgpu;
 pub(super) use canvas::canvas_noise_seed;
 pub(super) use gpu::{gpu_vendor_matches_platform, webgl_renderer};
 pub(super) use hardware::{
-    device_memory, hardware_concurrency, network_fields, ram_cores_plausible, storage_quota,
+    battery_fields, device_memory, hardware_concurrency, network_fields, ram_cores_plausible,
+    storage_quota,
 };
 pub(super) use screen::{pixel_depth, screen_dimensions};
 pub(super) use touch::touch_points_match_form_factor;
