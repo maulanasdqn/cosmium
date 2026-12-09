@@ -44,6 +44,17 @@ probes=(
   "screen_avail_lte|availHeight must not exceed height|String(screen.availHeight <= screen.height)|^true$"
   "color_depth|screen.colorDepth matches profile|String(screen.colorDepth)|^\${screen.color_depth}$"
   "audio_sr|AudioContext sampleRate matches profile|String(new AudioContext().sampleRate)|^\${audio.sample_rate}$"
+  "webgpu_adapter|requestAdapter() returns an adapter|String((await navigator.gpu.requestAdapter()) !== null)|^true$"
+  "webgpu_fallback|adapter.info.isFallbackAdapter is false|String((await navigator.gpu.requestAdapter()).info.isFallbackAdapter)|^false$"
+  "webgpu_vendor|adapter.info.vendor matches profile|(await navigator.gpu.requestAdapter()).info.vendor|^\${gpu.webgpu_adapter.vendor}$"
+  "webgpu_tex2d|adapter.limits.maxTextureDimension2D matches profile|String((await navigator.gpu.requestAdapter()).limits.maxTextureDimension2D)|^\${gpu.webgpu_adapter.limits.maxTextureDimension2D}$"
+  "webgpu_invocations|adapter.limits.maxComputeInvocationsPerWorkgroup matches profile|String((await navigator.gpu.requestAdapter()).limits.maxComputeInvocationsPerWorkgroup)|^\${gpu.webgpu_adapter.limits.maxComputeInvocationsPerWorkgroup}$"
+  "webgpu_no_astc|adapter.features hides texture-compression-astc|String((await navigator.gpu.requestAdapter()).features.has('texture-compression-astc'))|^false$"
+  "webgpu_no_experimental|adapter.features has no chromium-experimental features|String([...(await navigator.gpu.requestAdapter()).features].some(f => f.startsWith('chromium-experimental')))|^false$"
+  "webgpu_feature_count|adapter.features size|String((await navigator.gpu.requestAdapter()).features.size)|^[0-9]+$"
+  "webgpu_device|requestDevice() accepts the profile limit and an extra feature|(async () => { const a = await navigator.gpu.requestAdapter(); const d = await a.requestDevice({requiredLimits: {maxTextureDimension2D: a.limits.maxTextureDimension2D}, requiredFeatures: [...a.features]}); return d.limits.maxTextureDimension2D + ',' + d.features.size; })()|^\${gpu.webgpu_adapter.limits.maxTextureDimension2D},[0-9]+$"
+  "webgpu_limit_error|requestDevice() above the profile limit gives the Dawn error|(async () => { const a = await navigator.gpu.requestAdapter(); try { await a.requestDevice({requiredLimits: {maxBufferSize: a.limits.maxBufferSize * 2}}); return 'resolved'; } catch (e) { return e.name + ': ' + e.message.split(String.fromCharCode(10))[0]; } })()|^OperationError: Required limit \\([0-9]+\\) is greater than the supported limit \\(\${gpu.webgpu_adapter.limits.maxBufferSize}\\)\\.$"
+  "webgpu_force_fallback|forceFallbackAdapter returns null|String(await navigator.gpu.requestAdapter({forceFallbackAdapter: true}))|^null$"
 )
 
 regex_escape() {
@@ -58,7 +69,7 @@ resolve_mode() {
   [[ "${mode}" == pattern ]] && langs_json=$(regex_escape "${langs_json}")
   expr="${expr//\$\{identity_languages_json\}/${langs_json}}"
 
-  while [[ "${expr}" =~ \$\{([a-z_]+(\.[a-z_]+)*)\} ]]; do
+  while [[ "${expr}" =~ \$\{([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*)\} ]]; do
     local path="${BASH_REMATCH[1]}"
     local val
     val=$(jq -r ".${path}" "${PROFILE}")
@@ -177,7 +188,18 @@ mapfile -t cosmium_flags < <(jq -r '
     "--cosmium-avail-left=\(.screen.avail_left)",
     "--cosmium-avail-top=\(.screen.avail_top)",
     "--cosmium-webgl-vendor=\(.gpu.vendor)",
-    "--cosmium-webgl-renderer=\(.gpu.renderer)"
+    "--cosmium-webgl-renderer=\(.gpu.renderer)",
+    (.gpu.webgpu_adapter // empty |
+      "--cosmium-webgpu-vendor=\(.vendor)",
+      "--cosmium-webgpu-architecture=\(.architecture)",
+      (select(.subgroup_min_size and .subgroup_max_size) |
+        "--cosmium-webgpu-subgroup-sizes=\(.subgroup_min_size),\(.subgroup_max_size)"),
+      (select((.limits // {}) | length > 0) |
+        "--cosmium-webgpu-limits=\(.limits | to_entries | map("\(.key)=\(.value)") | join(","))"),
+      (select((.excluded_features // []) | length > 0) |
+        "--cosmium-webgpu-exclude-features=\(.excluded_features | join(","))"),
+      (select((.extra_features // []) | length > 0) |
+        "--cosmium-webgpu-extra-features=\(.extra_features | join(","))"))
   ] | .[]' "${PROFILE}")
 
 "${BIN}" \
