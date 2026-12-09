@@ -140,6 +140,9 @@ async fn inject_js_fallback(page: &Page, cfg: &StealthConfig) {
         cfg.webrtc_script(),
         cfg.battery_script(),
         cfg.orientation_script(),
+        cfg.timezone_offset_script(),
+        cfg.voices_script(),
+        cfg.webgpu_script(),
         stealth::CLEANUP_SCRIPT.to_owned(),
     ];
     for s in scripts {

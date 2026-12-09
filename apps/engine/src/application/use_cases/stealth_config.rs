@@ -9,6 +9,7 @@ pub fn build_stealth_config(p: &Profile) -> StealthConfig {
     let locale = p.locale.languages.first().cloned().unwrap_or_default();
     let ua = crate::domain::runtime::user_agent_for(p);
     let extensions_json = extensions_json(p);
+    let (voices_json, webgpu_vendor, webgpu_architecture, webgpu_device) = voice_and_gpu(p);
 
     StealthConfig {
         brands_json,
@@ -73,6 +74,10 @@ pub fn build_stealth_config(p: &Profile) -> StealthConfig {
                 .and_then(|b| b.discharging_time_seconds),
             f64::INFINITY,
         ),
+        voices_json,
+        webgpu_vendor,
+        webgpu_architecture,
+        webgpu_device,
     }
 }
 
@@ -94,6 +99,25 @@ fn brand_jsons(p: &Profile) -> (String, String, String) {
         to_json(&generated.full),
         full_ver,
     )
+}
+
+fn voice_and_gpu(p: &Profile) -> (String, String, String, String) {
+    let voices: Vec<serde_json::Value> = p
+        .voices
+        .iter()
+        .map(|v| {
+            serde_json::json!({
+                "name": v.name, "lang": v.lang, "default": v.default,
+                "localService": v.local_service, "voiceURI": v.voice_uri,
+            })
+        })
+        .collect();
+    let vj = serde_json::to_string(&voices).unwrap_or_default();
+    let (gv, ga, gd) = p.gpu.webgpu_adapter.as_ref().map_or_else(
+        || (String::new(), String::new(), String::new()),
+        |a| (a.vendor.clone(), a.architecture.clone(), a.device.clone()),
+    );
+    (vj, gv, ga, gd)
 }
 
 fn extensions_json(p: &Profile) -> String {
