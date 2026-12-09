@@ -15,7 +15,7 @@
 #         voices with matching name/lang/localService/default under
 #         --headless=new; an utterance fires onstart then onend.
 diff --git a/content/browser/speech/tts_linux.cc b/content/browser/speech/tts_linux.cc
-index dcfb2d419c..a1e424cab8 100644
+index aa51cb61da..9612816b23 100644
 --- a/content/browser/speech/tts_linux.cc
 +++ b/content/browser/speech/tts_linux.cc
 @@ -13,6 +13,8 @@
@@ -27,7 +27,7 @@ index dcfb2d419c..a1e424cab8 100644
  #include "base/memory/raw_ptr.h"
  #include "base/no_destructor.h"
  #include "base/synchronization/lock.h"
-@@ -161,8 +163,66 @@ class TtsPlatformImplLinux : public TtsPlatformImpl {
+@@ -177,8 +179,66 @@ class TtsPlatformImplLinux : public TtsPlatformImpl {
  
    // Hold the state and the code of the background implementation.
    base::SequenceBound<TtsPlatformImplBackgroundWorker> worker_;
@@ -94,8 +94,8 @@ index dcfb2d419c..a1e424cab8 100644
  //
  // TtsPlatformImplBackgroundWorker
  //
-@@ -405,6 +465,20 @@ TtsPlatformImplLinux::TtsPlatformImplLinux()
-   DCHECK(BrowserThread::CurrentlyOn(content::BrowserThread::UI));
+@@ -433,6 +493,20 @@ TtsPlatformImplLinux::TtsPlatformImplLinux()
+         base::NotFatalUntil::M159);
    const base::CommandLine& command_line =
        *base::CommandLine::ForCurrentProcess();
 +  if (command_line.HasSwitch("cosmium-voices")) {
@@ -115,7 +115,7 @@ index dcfb2d419c..a1e424cab8 100644
    if (!command_line.HasSwitch(switches::kEnableSpeechDispatcher))
      return;
  
-@@ -443,6 +517,16 @@ void TtsPlatformImplLinux::Speak(
+@@ -472,6 +546,16 @@ void TtsPlatformImplLinux::Speak(
    is_speaking_ = true;
    utterance_id_ = utterance_id;
  
@@ -132,9 +132,9 @@ index dcfb2d419c..a1e424cab8 100644
    // Parse SSML and process speech.
    TtsController::GetInstance()->StripSSML(
        utterance,
-@@ -457,6 +541,13 @@ bool TtsPlatformImplLinux::StopSpeaking() {
-   DCHECK(BrowserThread::CurrentlyOn(content::BrowserThread::UI));
-   DCHECK(PlatformImplInitialized());
+@@ -487,6 +571,13 @@ bool TtsPlatformImplLinux::StopSpeaking() {
+         base::NotFatalUntil::M159);
+   CHECK(PlatformImplInitialized(), base::NotFatalUntil::M159);
  
 +  if (cosmium_mode_) {
 +    paused_ = false;
@@ -146,27 +146,27 @@ index dcfb2d419c..a1e424cab8 100644
    worker_.AsyncCall(&TtsPlatformImplBackgroundWorker::StopSpeaking);
    paused_ = false;
  
-@@ -470,7 +561,7 @@ void TtsPlatformImplLinux::Pause() {
-   DCHECK(BrowserThread::CurrentlyOn(content::BrowserThread::UI));
-   DCHECK(PlatformImplInitialized());
+@@ -501,7 +592,7 @@ void TtsPlatformImplLinux::Pause() {
+         base::NotFatalUntil::M159);
+   CHECK(PlatformImplInitialized(), base::NotFatalUntil::M159);
  
 -  if (paused_ || !is_speaking_)
 +  if (paused_ || !is_speaking_ || cosmium_mode_)
      return;
  
    worker_.AsyncCall(&TtsPlatformImplBackgroundWorker::Pause);
-@@ -481,7 +572,7 @@ void TtsPlatformImplLinux::Resume() {
-   DCHECK(BrowserThread::CurrentlyOn(content::BrowserThread::UI));
-   DCHECK(PlatformImplInitialized());
+@@ -513,7 +604,7 @@ void TtsPlatformImplLinux::Resume() {
+         base::NotFatalUntil::M159);
+   CHECK(PlatformImplInitialized(), base::NotFatalUntil::M159);
  
 -  if (!paused_ || !is_speaking_)
 +  if (!paused_ || !is_speaking_ || cosmium_mode_)
      return;
  
    worker_.AsyncCall(&TtsPlatformImplBackgroundWorker::Resume);
-@@ -496,6 +587,13 @@ void TtsPlatformImplLinux::GetVoices(std::vector<VoiceData>* out_voices) {
-   DCHECK(BrowserThread::CurrentlyOn(content::BrowserThread::UI));
-   DCHECK(PlatformImplInitialized());
+@@ -529,6 +620,13 @@ void TtsPlatformImplLinux::GetVoices(std::vector<VoiceData>* out_voices) {
+         base::NotFatalUntil::M159);
+   CHECK(PlatformImplInitialized(), base::NotFatalUntil::M159);
  
 +  if (cosmium_mode_) {
 +    for (const VoiceData& voice : cosmium_voices_) {
@@ -178,7 +178,7 @@ index dcfb2d419c..a1e424cab8 100644
    for (auto it = voices_.begin(); it != voices_.end(); ++it) {
      out_voices->push_back(VoiceData());
      VoiceData& voice = out_voices->back();
-@@ -511,7 +609,24 @@ void TtsPlatformImplLinux::GetVoices(std::vector<VoiceData>* out_voices) {
+@@ -544,7 +642,24 @@ void TtsPlatformImplLinux::GetVoices(std::vector<VoiceData>* out_voices) {
    }
  }
  

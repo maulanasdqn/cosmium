@@ -8,12 +8,13 @@ use rand::Rng;
 
 use super::{BoundingBox, Point, element_box};
 
-const MOVE_STEPS_MIN: u32 = 18;
-const MOVE_STEPS_MAX: u32 = 38;
-const STEP_DELAY_MIN_US: u64 = 4000;
-const STEP_DELAY_MAX_US: u64 = 12000;
+const STEP_INTERVAL_US: f64 = 8000.0;
 const CLICK_DOWN_MIN_MS: u64 = 40;
 const CLICK_DOWN_MAX_MS: u64 = 120;
+const FITTS_A_MS: f64 = 50.0;
+const FITTS_B_MS: f64 = 150.0;
+const MIN_MOVE_MS: f64 = 80.0;
+const MAX_MOVE_MS: f64 = 900.0;
 
 fn cubic_bezier(p0: Point, p1: Point, p2: Point, p3: Point, t: f64) -> Point {
     let u = 1.0 - t;
@@ -35,11 +36,25 @@ struct MovePlan {
     hold_ms: u64,
 }
 
-fn plan_move(from: Point, to: Point) -> MovePlan {
+fn fitts_duration_ms(distance: f64, target_width: f64) -> f64 {
+    let w = target_width.max(1.0);
+    let id = (2.0 * distance / w + 1.0).log2();
+    (FITTS_A_MS + FITTS_B_MS * id).clamp(MIN_MOVE_MS, MAX_MOVE_MS)
+}
+
+fn plan_move(from: Point, to: Point, target_width: f64) -> MovePlan {
     let mut rng = rand::rng();
-    let steps = rng.random_range(MOVE_STEPS_MIN..=MOVE_STEPS_MAX);
     let dx = to.x - from.x;
     let dy = to.y - from.y;
+    let distance = dx.hypot(dy);
+    let duration_ms = fitts_duration_ms(distance, target_width);
+    let jittered = duration_ms * rng.random_range(0.85..1.15);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "jittered is clamped positive; value fits u32"
+    )]
+    let steps = ((jittered * 1000.0 / STEP_INTERVAL_US) as u32).clamp(12, 60);
     let cp1 = Point {
         x: from.x + dx * rng.random_range(0.1..0.4) + rng.random_range(-30.0..30.0),
         y: from.y + dy * rng.random_range(0.0..0.6) + rng.random_range(-30.0..30.0),
@@ -48,8 +63,14 @@ fn plan_move(from: Point, to: Point) -> MovePlan {
         x: from.x + dx * rng.random_range(0.6..0.9) + rng.random_range(-20.0..20.0),
         y: from.y + dy * rng.random_range(0.4..1.0) + rng.random_range(-20.0..20.0),
     };
-    let mut path = Vec::with_capacity(MOVE_STEPS_MAX as usize + 1);
-    let mut delays_us = Vec::with_capacity(MOVE_STEPS_MAX as usize + 1);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "jittered is positive; microsecond value fits u64"
+    )]
+    let per_step_us = (jittered * 1000.0 / f64::from(steps)) as u64;
+    let mut path = Vec::with_capacity(steps as usize + 1);
+    let mut delays_us = Vec::with_capacity(steps as usize + 1);
     for i in 0..=steps {
         let t = ease_out_quad(f64::from(i) / f64::from(steps));
         let mut pt = cubic_bezier(from, cp1, cp2, to, t);
@@ -58,7 +79,14 @@ fn plan_move(from: Point, to: Point) -> MovePlan {
             pt.y += rng.random_range(-0.5..0.5);
         }
         path.push(pt);
-        delays_us.push(rng.random_range(STEP_DELAY_MIN_US..=STEP_DELAY_MAX_US));
+        let jitter = rng.random_range(0.7..1.3);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            clippy::cast_precision_loss,
+            reason = "per_step_us is small; product is positive"
+        )]
+        delays_us.push((per_step_us as f64 * jitter) as u64);
     }
     let hold_ms = rng.random_range(CLICK_DOWN_MIN_MS..=CLICK_DOWN_MAX_MS);
     MovePlan {
@@ -100,7 +128,7 @@ pub async fn click(page: &Page, selector: &str, cursor: &mut Point) {
         return;
     };
     let target = pick_target(&bbox);
-    let plan = plan_move(*cursor, target);
+    let plan = plan_move(*cursor, target, bbox.width);
     execute_move(page, &plan).await;
     press_click(page, target, plan.hold_ms).await;
     *cursor = target;
@@ -108,7 +136,7 @@ pub async fn click(page: &Page, selector: &str, cursor: &mut Point) {
 
 pub async fn click_box(page: &Page, bbox: &BoundingBox, cursor: &mut Point) {
     let target = pick_target(bbox);
-    let plan = plan_move(*cursor, target);
+    let plan = plan_move(*cursor, target, bbox.width);
     execute_move(page, &plan).await;
     press_click(page, target, plan.hold_ms).await;
     *cursor = target;

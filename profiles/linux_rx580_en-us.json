@@ -38,7 +38,15 @@
       "level": 1.0,
       "charging_time_seconds": 0,
       "discharging_time_seconds": null
-    }
+    },
+    "network": {
+      "effective_type": "4g",
+      "downlink": 7.8,
+      "rtt": 100,
+      "save_data": false
+    },
+    "storage_quota_bytes": 214748364800,
+    "storage_usage_bytes": 41943040
   },
   "gpu": {
     "vendor": "Google Inc. (AMD)",

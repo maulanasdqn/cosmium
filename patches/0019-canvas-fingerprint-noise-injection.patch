@@ -16,10 +16,10 @@
 #         ctx.getImageData(0,0,1,1)
 #         (DataDome / CreepJS canvas fingerprint probes)
 diff --git a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
-index 6a5f09ae85..b3979d61c2 100644
+index 5d9d963d79..8b38e65169 100644
 --- a/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
 +++ b/third_party/blink/renderer/core/html/canvas/html_canvas_element.cc
-@@ -123,6 +123,7 @@
+@@ -128,6 +128,7 @@
  #include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
  #include "third_party/blink/renderer/platform/graphics/static_bitmap_image_to_video_frame_copier.h"
  #include "third_party/blink/renderer/platform/graphics/static_bitmap_image_transform.h"
@@ -27,7 +27,7 @@ index 6a5f09ae85..b3979d61c2 100644
  #include "third_party/blink/renderer/platform/graphics/web_graphics_context_3d_video_frame_pool.h"
  #include "third_party/blink/renderer/platform/heap/thread_state.h"
  #include "third_party/blink/renderer/platform/image-encoders/image_encoder_utils.h"
-@@ -1416,6 +1417,13 @@ String HTMLCanvasElement::ToDataURLInternal(
+@@ -1437,6 +1438,13 @@ String HTMLCanvasElement::ToDataURLInternal(
        ImageEncoderUtils::ToEncodingMimeType(mime_type);
  
    scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(source_buffer);
@@ -41,7 +41,7 @@ index 6a5f09ae85..b3979d61c2 100644
    if (image_bitmap) {
      std::unique_ptr<ImageDataBuffer> data_buffer =
          ImageDataBuffer::Create(image_bitmap);
-@@ -1520,6 +1528,13 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
+@@ -1541,6 +1549,13 @@ void HTMLCanvasElement::toBlob(V8BlobCallback* callback,
  
    CanvasAsyncBlobCreator* async_creator = nullptr;
    scoped_refptr<StaticBitmapImage> image_bitmap = Snapshot(kBackBuffer);
@@ -56,18 +56,18 @@ index 6a5f09ae85..b3979d61c2 100644
      auto* options = ImageEncodeOptions::Create();
      options->setType(ImageEncoderUtils::MimeTypeName(encoding_mime_type));
 diff --git a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
-index f81d66014f..46ef77f805 100644
+index c312b115c9..2604c0f2eb 100644
 --- a/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
 +++ b/third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.cc
-@@ -11,6 +11,7 @@
- #include "base/metrics/histogram_functions.h"
+@@ -12,6 +12,7 @@
  #include "base/numerics/safe_conversions.h"
  #include "base/task/single_thread_task_runner.h"
+ #include "base/types/optional_util.h"
 +#include "third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h"
  #include "third_party/blink/public/common/features.h"
  #include "third_party/blink/public/platform/platform.h"
  #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
-@@ -554,6 +555,13 @@ ScriptPromise<Blob> OffscreenCanvas::convertToBlob(
+@@ -569,6 +570,13 @@ ScriptPromise<Blob> OffscreenCanvas::convertToBlob(
  
    base::TimeTicks start_time = base::TimeTicks::Now();
    scoped_refptr<StaticBitmapImage> image_bitmap = context_->GetImage();
@@ -82,18 +82,18 @@ index f81d66014f..46ef77f805 100644
      auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<Blob>>(
          script_state, exception_state.GetContext());
 diff --git a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
-index 3d7a843995..699063e789 100644
+index eaa71b910d..f96f52488c 100644
 --- a/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
 +++ b/third_party/blink/renderer/modules/canvas/canvas2d/base_rendering_context_2d.cc
-@@ -25,6 +25,7 @@
- #include "base/time/time.h"
+@@ -33,6 +33,7 @@
+ #include "base/trace_event/process_memory_dump.h"
  #include "cc/paint/paint_canvas.h"
  #include "cc/paint/paint_flags.h"
 +#include "third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h"
  #include "cc/paint/paint_image.h"
- #include "cc/paint/record_paint_canvas.h"
- #include "components/viz/common/resources/shared_image_format_utils.h"
-@@ -515,6 +516,13 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
+ #include "cc/paint/paint_image_builder.h"
+ #include "cc/paint/paint_op_buffer.h"
+@@ -934,6 +935,13 @@ ImageData* BaseRenderingContext2D::getImageDataInternal(
        SkIRect bounds =
            snapshot->PaintImageForCurrentFrame().GetSkImageInfo().bounds();
        DCHECK(!bounds.intersect(SkIRect::MakeXYWH(sx, sy, sw, sh)));

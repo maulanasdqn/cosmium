@@ -14,13 +14,13 @@
 #         DynamicsCompressorNode, read getChannelData() — hash must change per seed.
 #         (DataDome / CreepJS "Audio" probe — rendered buffer hash is a key signal)
 diff --git a/third_party/blink/renderer/modules/webaudio/audio_buffer.cc b/third_party/blink/renderer/modules/webaudio/audio_buffer.cc
-index bc4c0c6ca0..da2cd99e54 100644
+index 9a66186d8e..fffadbd57e 100644
 --- a/third_party/blink/renderer/modules/webaudio/audio_buffer.cc
 +++ b/third_party/blink/renderer/modules/webaudio/audio_buffer.cc
-@@ -30,8 +30,10 @@
- 
+@@ -31,8 +31,10 @@
  #include <memory>
  
+ #include "base/check_op.h"
 +#include "base/command_line.h"
  #include "base/compiler_specific.h"
  #include "base/containers/span.h"
@@ -28,7 +28,7 @@ index bc4c0c6ca0..da2cd99e54 100644
  #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_buffer_options.h"
  #include "third_party/blink/renderer/modules/webaudio/base_audio_context.h"
  #include "third_party/blink/renderer/platform/audio/audio_bus.h"
-@@ -216,11 +218,76 @@ NotShared<DOMFloat32Array> AudioBuffer::getChannelData(
+@@ -215,11 +217,76 @@ NotShared<DOMFloat32Array> AudioBuffer::getChannelData(
    return getChannelData(channel_index);
  }
  
@@ -105,7 +105,7 @@ index bc4c0c6ca0..da2cd99e54 100644
    return NotShared<DOMFloat32Array>(channels_[channel_index].Get());
  }
  
-@@ -251,6 +318,9 @@ void AudioBuffer::copyFromChannel(NotShared<DOMFloat32Array> destination,
+@@ -250,6 +317,9 @@ void AudioBuffer::copyFromChannel(NotShared<DOMFloat32Array> destination,
      return;
    }
  
@@ -116,7 +116,7 @@ index bc4c0c6ca0..da2cd99e54 100644
    base::span<float> dst = destination->AsSpan();
  
 diff --git a/third_party/blink/renderer/modules/webaudio/audio_buffer.h b/third_party/blink/renderer/modules/webaudio/audio_buffer.h
-index 4bbf70b439..b02eaa8010 100644
+index 0dd11f830e..bb012f8015 100644
 --- a/third_party/blink/renderer/modules/webaudio/audio_buffer.h
 +++ b/third_party/blink/renderer/modules/webaudio/audio_buffer.h
 @@ -119,8 +119,14 @@ class MODULES_EXPORT AudioBuffer final : public ScriptWrappable {

@@ -133,6 +133,12 @@ async fn inject_js_fallback(page: &Page, cfg: &StealthConfig) {
         cfg.webgl_script(),
         cfg.canvas_script(),
         cfg.audio_script(),
+        cfg.connection_script(),
+        cfg.storage_script(),
+        cfg.performance_script(),
+        cfg.touch_script(),
+        cfg.webrtc_script(),
+        stealth::CLEANUP_SCRIPT.to_owned(),
     ];
     for s in scripts {
         let _ = page

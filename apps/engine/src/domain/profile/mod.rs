@@ -23,7 +23,7 @@ pub use canvas_noise::CanvasNoise;
 pub use error::{ProfileError, ProfileResult};
 pub use fonts::Fonts;
 pub use gpu::{Gpu, WebGpuAdapter};
-pub use hardware::{Battery, Hardware};
+pub use hardware::{Battery, Hardware, Network};
 pub use identity::{Brand, ClientHints, Identity};
 pub use locale::Locale;
 pub use media_devices::{MediaDevice, MediaDeviceKind};

@@ -115,6 +115,31 @@ fn consistency_probes() -> Vec<ProbeDef> {
             "String(navigator.userAgentData.brands.find(b=>b.brand==='Google Chrome')?.version === (navigator.userAgent.match(/Chrome\\/(\\d+)/)||[])[1])",
             "true",
         ),
+        simple(
+            "connection_effective_type",
+            "typeof navigator.connection?.effectiveType",
+            "string",
+        ),
+        simple(
+            "connection_rtt_nonzero",
+            "String(navigator.connection && navigator.connection.rtt > 0)",
+            "true",
+        ),
+        simple(
+            "storage_quota_plausible",
+            "await navigator.storage.estimate().then(e=>String(e.quota>1e9))",
+            "true",
+        ),
+        simple(
+            "permissions_geolocation_prompt",
+            "await navigator.permissions.query({name:'geolocation'}).then(r=>r.state)",
+            "prompt",
+        ),
+        simple(
+            "webgl_precision_highfloat",
+            "(()=>{const c=document.createElement('canvas');const g=c.getContext('webgl');if(!g)return'skip';const p=g.getShaderPrecisionFormat(g.VERTEX_SHADER,g.HIGH_FLOAT);return String(p.rangeMin===127&&p.precision===23)})()",
+            "true",
+        ),
         same_in_worker("worker_hwc", "navigator.hardwareConcurrency"),
         same_in_worker("worker_platform", "navigator.platform"),
         same_in_worker("worker_languages", "JSON.stringify(navigator.languages)"),

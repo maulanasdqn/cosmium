@@ -38,7 +38,15 @@
       "level": 1.0,
       "charging_time_seconds": 0,
       "discharging_time_seconds": null
-    }
+    },
+    "network": {
+      "effective_type": "4g",
+      "downlink": 8.5,
+      "rtt": 50,
+      "save_data": false
+    },
+    "storage_quota_bytes": 284590039040,
+    "storage_usage_bytes": 67108864
   },
   "gpu": {
     "vendor": "Google Inc. (Intel)",

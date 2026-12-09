@@ -4,6 +4,10 @@ use chromiumoxide::cdp::browser_protocol::emulation::{
 
 pub const STEALTH_SCRIPT: &str = include_str!("stealth.js");
 
+pub const CLEANUP_SCRIPT: &str = r"(() => {
+  try { delete window.__cosmiumPf; } catch (_) {}
+})();";
+
 #[derive(Debug, Clone)]
 pub struct StealthConfig {
     pub brands_json: String,
@@ -39,6 +43,13 @@ pub struct StealthConfig {
     pub webgl_vendor: String,
     pub webgl_renderer: String,
     pub audio_base_latency: f64,
+    pub connection_effective_type: String,
+    pub connection_downlink: f64,
+    pub connection_rtt: u32,
+    pub connection_save_data: bool,
+    pub storage_quota: u64,
+    pub storage_usage: u64,
+    pub max_touch_points: u32,
 }
 
 impl StealthConfig {
@@ -65,16 +76,8 @@ impl StealthConfig {
   }};
   ud.toJSON = function() {{ return {{ brands, mobile, platform }}; }};
   Object.defineProperty(navigator, 'userAgentData', {{ get: () => ud, configurable: true, enumerable: true }});
-  const _pf = new Set([ud.getHighEntropyValues, ud.toJSON]);
-  if (Function.prototype.toString.__cosmiumProxy) return;
-  const _nts = Function.prototype.toString;
-  Function.prototype.toString = new Proxy(_nts, {{
-    apply(t, self, a) {{
-      if (_pf.has(self)) return 'function ' + (self.name || '') + '() {{ [native code] }}';
-      return _nts.call(self);
-    }}
-  }});
-  Function.prototype.toString.__cosmiumProxy = true;
+  const _pf = window.__cosmiumPf;
+  if (_pf) {{ _pf.add(ud.getHighEntropyValues); _pf.add(ud.toJSON); }}
 }})();",
             b = self.brands_json,
             fvl = self.full_version_list_json,

@@ -32,6 +32,50 @@ pub(crate) fn device_memory(p: &Profile) -> Vec<Diagnostic> {
     }
 }
 
+const VALID_EFFECTIVE_TYPES: &[&str] = &["slow-2g", "2g", "3g", "4g"];
+
+pub(crate) fn network_fields(p: &Profile) -> Vec<Diagnostic> {
+    let Some(net) = &p.hardware.network else {
+        return vec![];
+    };
+    let mut out = Vec::new();
+    if !VALID_EFFECTIVE_TYPES.contains(&net.effective_type.as_str()) {
+        out.push(Diagnostic::err(
+            "hardware.network.effective_type",
+            format!(
+                "must be one of {VALID_EFFECTIVE_TYPES:?}; got {:?}",
+                net.effective_type
+            ),
+        ));
+    }
+    if net.downlink <= 0.0 {
+        out.push(Diagnostic::err(
+            "hardware.network.downlink",
+            "must be positive",
+        ));
+    }
+    if net.rtt == 0 {
+        out.push(Diagnostic::warn(
+            "hardware.network.rtt",
+            "zero RTT is unrealistic for any real connection",
+        ));
+    }
+    out
+}
+
+pub(crate) fn storage_quota(p: &Profile) -> Vec<Diagnostic> {
+    let Some(quota) = p.hardware.storage_quota_bytes else {
+        return vec![];
+    };
+    if quota < 1_000_000_000 {
+        return vec![Diagnostic::warn(
+            "hardware.storage_quota_bytes",
+            format!("quota {quota} bytes < 1 GB looks implausible for a desktop browser"),
+        )];
+    }
+    vec![]
+}
+
 pub(crate) fn ram_cores_plausible(p: &Profile) -> Vec<Diagnostic> {
     let cores = f64::from(p.hardware.hardware_concurrency);
     let ram = p.hardware.device_memory_gb;

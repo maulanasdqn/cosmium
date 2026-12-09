@@ -38,7 +38,15 @@
       "level": 0.78,
       "charging_time_seconds": null,
       "discharging_time_seconds": 14400
-    }
+    },
+    "network": {
+      "effective_type": "4g",
+      "downlink": 8.5,
+      "rtt": 50,
+      "save_data": false
+    },
+    "storage_quota_bytes": 245894537216,
+    "storage_usage_bytes": 61284903
   },
   "gpu": {
     "vendor": "Google Inc. (Apple)",
