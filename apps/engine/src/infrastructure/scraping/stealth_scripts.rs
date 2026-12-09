@@ -7,11 +7,12 @@ impl StealthConfig {
   const langs = {langs};
   const hc = {hc};
   const dm = {dm};
-  const d = (o, k, v) => Object.defineProperty(o, k, {{ get: () => v, configurable: true, enumerable: true }});
-  d(navigator, 'languages', Object.freeze(langs));
-  d(navigator, 'language', langs[0]);
-  d(navigator, 'hardwareConcurrency', hc);
-  d(navigator, 'deviceMemory', dm);
+  const np = Object.getPrototypeOf(navigator);
+  const d = (k, v) => Object.defineProperty(np, k, {{ get: () => v, configurable: true, enumerable: true }});
+  d('languages', Object.freeze(langs));
+  d('language', langs[0]);
+  d('hardwareConcurrency', hc);
+  d('deviceMemory', dm);
 }})();",
             langs = self.languages_json,
             hc = self.hardware_concurrency,
@@ -22,13 +23,13 @@ impl StealthConfig {
     pub fn screen_script(&self) -> String {
         format!(
             r"(() => {{
-  const S = screen; const W = window;
-  const d = (o, k, v) => Object.defineProperty(o, k, {{ get: () => v, configurable: true }});
-  d(S, 'width', {w}); d(S, 'height', {h});
-  d(S, 'availWidth', {aw}); d(S, 'availHeight', {ah});
-  d(S, 'availLeft', {al}); d(S, 'availTop', {at});
-  d(S, 'colorDepth', {cd}); d(S, 'pixelDepth', {cd});
-  d(W, 'devicePixelRatio', {dpr});
+  const sp = Object.getPrototypeOf(screen); const W = window;
+  const d = (k, v) => Object.defineProperty(sp, k, {{ get: () => v, configurable: true, enumerable: true }});
+  d('width', {w}); d('height', {h});
+  d('availWidth', {aw}); d('availHeight', {ah});
+  d('availLeft', {al}); d('availTop', {at});
+  d('colorDepth', {cd}); d('pixelDepth', {cd});
+  Object.defineProperty(W, 'devicePixelRatio', {{ get: () => {dpr}, configurable: true }});
   const origMM = W.matchMedia.bind(W);
   W.matchMedia = function(q) {{
     const r = origMM(q);

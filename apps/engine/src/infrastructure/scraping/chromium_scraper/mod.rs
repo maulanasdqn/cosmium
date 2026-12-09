@@ -143,6 +143,8 @@ async fn inject_js_fallback(page: &Page, cfg: &StealthConfig) {
         cfg.timezone_offset_script(),
         cfg.voices_script(),
         cfg.webgpu_script(),
+        cfg.media_devices_script(),
+        cfg.inner_dimensions_script(),
         stealth::CLEANUP_SCRIPT.to_owned(),
     ];
     for s in scripts {

@@ -78,6 +78,7 @@ pub fn build_stealth_config(p: &Profile) -> StealthConfig {
         webgpu_vendor,
         webgpu_architecture,
         webgpu_device,
+        media_devices_json: media_devices_json(p),
     }
 }
 
@@ -118,6 +119,20 @@ fn voice_and_gpu(p: &Profile) -> (String, String, String, String) {
         |a| (a.vendor.clone(), a.architecture.clone(), a.device.clone()),
     );
     (vj, gv, ga, gd)
+}
+
+fn media_devices_json(p: &Profile) -> String {
+    let entries: Vec<serde_json::Value> = p
+        .media_devices
+        .iter()
+        .map(|d| {
+            serde_json::json!({
+                "kind": d.kind, "label": d.label,
+                "deviceId": d.device_id, "groupId": d.group_id,
+            })
+        })
+        .collect();
+    serde_json::to_string(&entries).unwrap_or_default()
 }
 
 fn extensions_json(p: &Profile) -> String {
