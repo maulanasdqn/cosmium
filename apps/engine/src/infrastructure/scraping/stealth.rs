@@ -6,6 +6,7 @@ pub const STEALTH_SCRIPT: &str = include_str!("stealth.js");
 
 pub const CLEANUP_SCRIPT: &str = r"(() => {
   try { delete window.__cosmiumPf; } catch (_) {}
+  try { delete window.__cosmiumDef; } catch (_) {}
 })();";
 
 #[derive(Debug, Clone)]
@@ -72,25 +73,25 @@ impl StealthConfig {
             r"(() => {{
   const brands = {b}; const fvl = {fvl};
   const mobile = {m}; const platform = {p};
+  const def = window.__cosmiumDef;
+  const pf = window.__cosmiumPf;
+  const asFn = (fn) => {{ if (pf) pf.add(fn); return fn; }};
   const he = {{
     architecture: {ar}, bitness: {bi}, brands, fullVersionList: fvl, mobile,
     model: {mo}, platform, platformVersion: {pv}, uaFullVersion: {fv}, wow64: {w},
   }};
-  const ud = Object.create(NavigatorUAData.prototype);
-  Object.defineProperties(ud, {{
-    brands:   {{ get: () => brands,   enumerable: true }},
-    mobile:   {{ get: () => mobile,   enumerable: true }},
-    platform: {{ get: () => platform, enumerable: true }},
-  }});
-  ud.getHighEntropyValues = function(hints) {{
+  const udp = NavigatorUAData.prototype;
+  def(udp, 'brands', brands);
+  def(udp, 'mobile', mobile);
+  def(udp, 'platform', platform);
+  udp.getHighEntropyValues = asFn(function getHighEntropyValues(hints) {{
     const r = {{ brands, mobile, platform }};
     for (const h of hints) {{ if (h in he) r[h] = he[h]; }}
     return Promise.resolve(r);
-  }};
-  ud.toJSON = function() {{ return {{ brands, mobile, platform }}; }};
-  Object.defineProperty(navigator, 'userAgentData', {{ get: () => ud, configurable: true, enumerable: true }});
-  const _pf = window.__cosmiumPf;
-  if (_pf) {{ _pf.add(ud.getHighEntropyValues); _pf.add(ud.toJSON); }}
+  }});
+  udp.toJSON = asFn(function toJSON() {{ return {{ brands, mobile, platform }}; }});
+  const ud = Object.create(udp);
+  def(Object.getPrototypeOf(navigator), 'userAgentData', ud);
 }})();",
             b = self.brands_json,
             fvl = self.full_version_list_json,

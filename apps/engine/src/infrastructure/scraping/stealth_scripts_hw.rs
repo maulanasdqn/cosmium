@@ -54,9 +54,9 @@ impl StealthConfig {
   const so = screen.orientation;
   if (!so) return;
   const proto = Object.getPrototypeOf(so);
-  const d = (k, v) => Object.defineProperty(proto, k, {{ get: () => v, configurable: true, enumerable: true }});
-  d('type', '{orient_type}');
-  d('angle', 0);
+  const def = window.__cosmiumDef;
+  def(proto, 'type', '{orient_type}');
+  def(proto, 'angle', 0);
 }})();",
         )
     }

@@ -44,12 +44,12 @@ impl StealthConfig {
     ? Object.getPrototypeOf(navigator.connection)
     : null;
   if (!proto) return;
-  const d = (k, v) => Object.defineProperty(proto, k, {{ get: () => v, configurable: true, enumerable: true }});
-  d('effectiveType', etype);
-  d('type', 'wifi');
-  d('downlink', dl);
-  d('rtt', rtt);
-  d('saveData', save);
+  const def = window.__cosmiumDef;
+  def(proto, 'effectiveType', etype);
+  def(proto, 'type', 'wifi');
+  def(proto, 'downlink', dl);
+  def(proto, 'rtt', rtt);
+  def(proto, 'saveData', save);
 }})();",
             etype = serde_json::to_string(&self.connection_effective_type)
                 .unwrap_or_else(|_| "\"4g\"".into()),
@@ -158,7 +158,7 @@ impl StealthConfig {
   if (!('ontouchstart' in window))
     Object.defineProperty(window, 'ontouchstart', {{ value: null, configurable: true }});
   const nv = Object.getPrototypeOf(navigator);
-  Object.defineProperty(nv, 'maxTouchPoints', {{ get: () => tp, configurable: true, enumerable: true }});
+  window.__cosmiumDef(nv, 'maxTouchPoints', tp);
 }})();",
             tp = self.max_touch_points,
         )

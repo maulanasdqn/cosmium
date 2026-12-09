@@ -53,10 +53,9 @@ impl StealthConfig {
             r"(() => {{
   const aw = {aw};
   const ah = {ah};
-  if (window.innerWidth === 0)
-    Object.defineProperty(window, 'innerWidth', {{ get: () => aw, configurable: true }});
-  if (window.innerHeight === 0)
-    Object.defineProperty(window, 'innerHeight', {{ get: () => ah - 85, configurable: true }});
+  const def = window.__cosmiumDef;
+  if (window.innerWidth === 0) def(window, 'innerWidth', aw);
+  if (window.innerHeight === 0) def(window, 'innerHeight', ah - 85);
 }})();",
             aw = self.avail_width,
             ah = self.avail_height,
