@@ -43,6 +43,7 @@
       configurable: true,
     });
   }
+  try { delete Error.prepareStackTrace; } catch (_) {}
 
   const AUTOMATION_VARS = [
     'callPhantom', '_phantom', '__phantomas', 'domAutomation', 'domAutomationController',
@@ -159,9 +160,9 @@
     const origSrcDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
     if (origSrcDesc && origSrcDesc.get) {
       const origGet = origSrcDesc.get;
-      const syncNav = ['webdriver','hardwareConcurrency','deviceMemory','languages','platform'];
-      const syncScr = ['width','height','availWidth','availHeight','colorDepth','pixelDepth'];
-      const syncConn = ['effectiveType','downlink','rtt','saveData'];
+      const syncNav = ['webdriver','hardwareConcurrency','deviceMemory','languages','language','platform','pdfViewerEnabled','maxTouchPoints'];
+      const syncScr = ['width','height','availWidth','availHeight','availLeft','availTop','colorDepth','pixelDepth','isExtended'];
+      const syncConn = ['effectiveType','type','downlink','rtt','saveData'];
       const lazy = (obj, prop, src) => {
         try { Object.defineProperty(obj, prop, { get:()=>src[prop], configurable:true, enumerable:true }); } catch(_) {}
       };
@@ -179,6 +180,7 @@
                 const cp = Object.getPrototypeOf(w.navigator.connection);
                 if (cp) for (const p of syncConn) lazy(cp, p, navigator.connection);
               }
+              lazy(w, 'devicePixelRatio', window);
             } catch (_) {}
           }
           return w;
