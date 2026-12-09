@@ -8,11 +8,11 @@ impl StealthConfig {
   const hc = {hc};
   const dm = {dm};
   const np = Object.getPrototypeOf(navigator);
-  const d = (k, v) => Object.defineProperty(np, k, {{ get: () => v, configurable: true, enumerable: true }});
-  d('languages', Object.freeze(langs));
-  d('language', langs[0]);
-  d('hardwareConcurrency', hc);
-  d('deviceMemory', dm);
+  const def = window.__cosmiumDef;
+  def(np, 'languages', Object.freeze(langs));
+  def(np, 'language', langs[0]);
+  def(np, 'hardwareConcurrency', hc);
+  def(np, 'deviceMemory', dm);
 }})();",
             langs = self.languages_json,
             hc = self.hardware_concurrency,
@@ -24,15 +24,16 @@ impl StealthConfig {
         format!(
             r"(() => {{
   const sp = Object.getPrototypeOf(screen); const W = window;
-  const d = (k, v) => Object.defineProperty(sp, k, {{ get: () => v, configurable: true, enumerable: true }});
-  d('width', {w}); d('height', {h});
-  d('availWidth', {aw}); d('availHeight', {ah});
-  d('availLeft', {al}); d('availTop', {at});
-  d('colorDepth', {cd}); d('pixelDepth', {cd});
-  Object.defineProperty(W, 'devicePixelRatio', {{ get: () => {dpr}, configurable: true }});
-  d('isExtended', false);
+  const def = window.__cosmiumDef;
+  def(sp, 'width', {w}); def(sp, 'height', {h});
+  def(sp, 'availWidth', {aw}); def(sp, 'availHeight', {ah});
+  def(sp, 'availLeft', {al}); def(sp, 'availTop', {at});
+  def(sp, 'colorDepth', {cd}); def(sp, 'pixelDepth', {cd});
+  def(sp, 'isExtended', false);
+  def(W, 'devicePixelRatio', {dpr});
+  const pf = window.__cosmiumPf;
   const origMM = W.matchMedia.bind(W);
-  W.matchMedia = function(q) {{
+  const mmFn = function matchMedia(q) {{
     const r = origMM(q);
     const dw = /\(device-width:\s*(\d+)px\)/.exec(q);
     const dh = /\(device-height:\s*(\d+)px\)/.exec(q);
@@ -46,6 +47,8 @@ impl StealthConfig {
     if (/prefers-reduced-motion:\s*reduce/.test(q)) return {{ ...r, matches: false }};
     return r;
   }};
+  if (pf) pf.add(mmFn);
+  W.matchMedia = mmFn;
 }})();",
             w = self.screen_width,
             h = self.screen_height,

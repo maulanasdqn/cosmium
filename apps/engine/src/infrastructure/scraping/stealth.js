@@ -12,6 +12,13 @@
   pf.add(Function.prototype.toString);
 
   const asFn = (fn) => { pf.add(fn); return fn; };
+  const def = (obj, key, value) => {
+    const fn = function() { return value; };
+    Object.defineProperty(fn, 'name', { value: 'get ' + key, configurable: true });
+    pf.add(fn);
+    Object.defineProperty(obj, key, { get: fn, configurable: true, enumerable: true });
+  };
+  Object.defineProperty(window, '__cosmiumDef', { value: def, configurable: true, enumerable: false });
 
   const STACK_NOISE = ['cdc_', '__webdriver', 'chromiumoxide', 'puppeteer', '__playwright', 'selenium'];
   const origCapture = Error.captureStackTrace;
@@ -51,9 +58,7 @@
 
   const NavProto = Object.getPrototypeOf(navigator);
   try { if ('webdriver' in NavProto) delete NavProto.webdriver; } catch (_) {}
-  Object.defineProperty(NavProto, 'webdriver', {
-    get: asFn(function() { return false; }), enumerable: true, configurable: true,
-  });
+  def(NavProto, 'webdriver', false);
 
   if (!window.chrome) window.chrome = {};
   if (!window.chrome.runtime) {
@@ -105,10 +110,10 @@
     Object.setPrototypeOf(fp[0], MimeType.prototype);
     const fps = { 0:fp, length:1, item:asFn(function(i){return this[i]||null}), namedItem:asFn(function(n){return this[0]&&this[0].name===n?this[0]:null}), refresh:asFn(function(){}) };
     Object.setPrototypeOf(fps, PluginArray.prototype);
-    Object.defineProperty(navigator, 'plugins', { get:()=>fps, configurable:true });
+    def(NavProto, 'plugins', fps);
     const fmt = { 0:fp[0], length:1, item:asFn(function(i){return this[i]||null}), namedItem:asFn(function(n){return this[0]&&this[0].type===n?this[0]:null}) };
     Object.setPrototypeOf(fmt, MimeTypeArray.prototype);
-    Object.defineProperty(navigator, 'mimeTypes', { get:()=>fmt, configurable:true });
+    def(NavProto, 'mimeTypes', fmt);
   }
 
   const origQuery = window.Permissions && Permissions.prototype.query;
@@ -128,18 +133,24 @@
     });
   }
 
-  if (window.outerWidth === 0) Object.defineProperty(window, 'outerWidth', { get:()=>window.innerWidth, configurable:true });
-  if (window.outerHeight === 0) Object.defineProperty(window, 'outerHeight', { get:()=>window.innerHeight+85, configurable:true });
+  if (window.outerWidth === 0) {
+    const owFn = function() { return window.innerWidth; };
+    Object.defineProperty(owFn, 'name', { value: 'get outerWidth', configurable: true });
+    pf.add(owFn);
+    Object.defineProperty(window, 'outerWidth', { get: owFn, configurable: true, enumerable: true });
+  }
+  if (window.outerHeight === 0) {
+    const ohFn = function() { return window.innerHeight + 85; };
+    Object.defineProperty(ohFn, 'name', { value: 'get outerHeight', configurable: true });
+    pf.add(ohFn);
+    Object.defineProperty(window, 'outerHeight', { get: ohFn, configurable: true, enumerable: true });
+  }
 
   Document.prototype.hasFocus = asFn(function(){ return true; });
-  Object.defineProperty(document, 'visibilityState', { get:()=>'visible', configurable:true });
-  Object.defineProperty(document, 'hidden', { get:()=>false, configurable:true });
-  if (navigator.pdfViewerEnabled === undefined)
-    Object.defineProperty(navigator, 'pdfViewerEnabled', { get:()=>true, configurable:true });
-  try {
-    if (Notification.permission === 'denied')
-      Object.defineProperty(Notification, 'permission', { get:()=>'default', configurable:true });
-  } catch {}
+  def(Document.prototype, 'visibilityState', 'visible');
+  def(Document.prototype, 'hidden', false);
+  if (navigator.pdfViewerEnabled === undefined) def(NavProto, 'pdfViewerEnabled', true);
+  try { if (Notification.permission === 'denied') def(Notification, 'permission', 'default'); } catch {}
 
   try {
     const origSrcDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
