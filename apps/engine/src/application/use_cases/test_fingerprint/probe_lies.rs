@@ -89,7 +89,7 @@ fn global_tells() -> Vec<ProbeDef> {
         simple(
             "lie_chrome_runtime",
             "typeof window.chrome.runtime",
-            "undefined",
+            "object",
         ),
         simple(
             "lie_fetch_native",

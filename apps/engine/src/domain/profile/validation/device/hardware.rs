@@ -76,6 +76,32 @@ pub(crate) fn storage_quota(p: &Profile) -> Vec<Diagnostic> {
     vec![]
 }
 
+pub(crate) fn battery_fields(p: &Profile) -> Vec<Diagnostic> {
+    let Some(bat) = &p.hardware.battery else {
+        return vec![];
+    };
+    let mut out = Vec::new();
+    if !(0.0..=1.0).contains(&bat.level) {
+        out.push(Diagnostic::err(
+            "hardware.battery.level",
+            format!("must be 0.0–1.0; got {}", bat.level),
+        ));
+    }
+    if bat.charging && bat.discharging_time_seconds.is_some() {
+        out.push(Diagnostic::warn(
+            "hardware.battery.discharging_time_seconds",
+            "should be null when charging",
+        ));
+    }
+    if !bat.charging && bat.charging_time_seconds == Some(0) {
+        out.push(Diagnostic::warn(
+            "hardware.battery.charging_time_seconds",
+            "should not be 0 when not charging",
+        ));
+    }
+    out
+}
+
 pub(crate) fn ram_cores_plausible(p: &Profile) -> Vec<Diagnostic> {
     let cores = f64::from(p.hardware.hardware_concurrency);
     let ram = p.hardware.device_memory_gb;

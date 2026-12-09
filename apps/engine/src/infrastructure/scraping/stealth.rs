@@ -9,6 +9,10 @@ pub const CLEANUP_SCRIPT: &str = r"(() => {
 })();";
 
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each bool maps to a distinct browser API"
+)]
 pub struct StealthConfig {
     pub brands_json: String,
     pub full_version_list_json: String,
@@ -50,6 +54,10 @@ pub struct StealthConfig {
     pub storage_quota: u64,
     pub storage_usage: u64,
     pub max_touch_points: u32,
+    pub battery_charging: bool,
+    pub battery_level: f32,
+    pub battery_charging_time: f64,
+    pub battery_discharging_time: f64,
 }
 
 impl StealthConfig {
