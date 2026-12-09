@@ -114,6 +114,7 @@ async function run(probes) {
     }
   }
   document.getElementById('out').textContent = out.join('\n');
+  await fetch('/results', {method: 'POST', body: out.join('\n')});
 }
 run(__PROBES__);
 </script>
@@ -133,7 +134,7 @@ js_probes+="]"
 sed -i.bak "s|__PROBES__|${js_probes}|" "${tmp}/probes.html"
 
 python3 - "${tmp}" > "${tmp}/port" << 'PYEOF' &
-import http.server, json, sys
+import http.server, json, os, sys
 
 root = sys.argv[1]
 
@@ -151,6 +152,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):
+        length = int(self.headers.get('Content-Length', 0))
+        with open(os.path.join(root, 'results.txt'), 'wb') as out:
+            out.write(self.rfile.read(length))
+        self.send_response(204)
+        self.end_headers()
+
     def log_message(self, *args):
         pass
 
@@ -167,7 +175,6 @@ done
 [[ -s "${tmp}/port" ]] || { log_error "Probe server did not start. Make sure python3 is installed."; exit 1; }
 port=$(cat "${tmp}/port")
 
-out_dump="${tmp}/dump.html"
 mapfile -t cosmium_flags < <(jq -r '
   [
     "--cosmium-platform=\(.identity.navigator_platform)",
@@ -207,14 +214,22 @@ mapfile -t cosmium_flags < <(jq -r '
   --headless=new \
   --disable-gpu-sandbox \
   --no-sandbox \
-  --virtual-time-budget="${VIRTUAL_TIME_BUDGET_MS:-10000}" \
-  --dump-dom \
-  "http://127.0.0.1:${port}/probes.html" > "${out_dump}" 2>/dev/null
+  --user-data-dir="${tmp}/profile" \
+  "http://127.0.0.1:${port}/probes.html" > "${tmp}/chrome.log" 2>&1 &
+chrome_pid=$!
+trap 'kill "${chrome_pid}" "${server_pid}" 2>/dev/null; rm -rf "${tmp}"' EXIT
 
-results=$(grep -oP '\{"id":[^}]+\}' "${out_dump}" || true)
+timeout_s="${PROBE_TIMEOUT_S:-60}"
+for _ in $(seq $((timeout_s * 10))); do
+  [[ -s "${tmp}/results.txt" ]] && break
+  sleep 0.1
+done
+kill "${chrome_pid}" 2>/dev/null || true
+
+results=$(grep -oP '\{"id":[^}]+\}' "${tmp}/results.txt" 2>/dev/null || true)
 if [[ -z "${results}" ]]; then
-  log_error "No probe results captured. Dump:"
-  cat "${out_dump}" >&2
+  log_error "No probe results in ${timeout_s}s. Set PROBE_TIMEOUT_S for a slower host. Chrome log:"
+  tail -20 "${tmp}/chrome.log" >&2
   exit 1
 fi
 
