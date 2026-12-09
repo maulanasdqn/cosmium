@@ -30,12 +30,15 @@
   }
   const origStack = Object.getOwnPropertyDescriptor(Error.prototype, 'stack');
   if (origStack) {
+    const stackGet = function() {
+      const val = origStack.get ? origStack.get.call(this) : origStack.value;
+      if (typeof val !== 'string') return val;
+      return val.split('\n').filter(l => !STACK_NOISE.some(n => l.includes(n))).join('\n');
+    };
+    Object.defineProperty(stackGet, 'name', { value: 'get stack', configurable: true });
+    pf.add(stackGet);
     Object.defineProperty(Error.prototype, 'stack', {
-      get() {
-        const val = origStack.get ? origStack.get.call(this) : origStack.value;
-        if (typeof val !== 'string') return val;
-        return val.split('\n').filter(l => !STACK_NOISE.some(n => l.includes(n))).join('\n');
-      },
+      get: stackGet,
       set(v) { if (origStack.set) origStack.set.call(this, v); },
       configurable: true,
     });

@@ -65,6 +65,8 @@ impl StealthConfig {
         format!(
             r"(() => {{
   const seed = {seed};
+  const pf = window.__cosmiumPf;
+  const asFn = (fn) => {{ if (pf) pf.add(fn); return fn; }};
   function hash(a, b, c, d) {{
     let h = seed ^ (a * 374761393 + b * 668265263 + c * 1274126177 + d * 1150885431) | 0;
     h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -72,13 +74,13 @@ impl StealthConfig {
     return ((h & 0xfff) - 2048) / 204800;
   }}
   const origBCR = Element.prototype.getBoundingClientRect;
-  Element.prototype.getBoundingClientRect = function() {{
+  Element.prototype.getBoundingClientRect = asFn(function getBoundingClientRect() {{
     const r = origBCR.call(this);
     const n = hash(r.x|0, r.y|0, r.width|0, r.height|0);
     return new DOMRect(r.x + n, r.y + n, r.width + n, r.height + n);
-  }};
+  }});
   const origGCR = Element.prototype.getClientRects;
-  Element.prototype.getClientRects = function() {{
+  Element.prototype.getClientRects = asFn(function getClientRects() {{
     const rects = origGCR.call(this);
     const out = [];
     for (let i = 0; i < rects.length; i++) {{
@@ -87,7 +89,7 @@ impl StealthConfig {
       out.push(new DOMRect(r.x + n, r.y + n, r.width + n, r.height + n));
     }}
     return out;
-  }};
+  }});
 }})();",
             seed = self.noise_seed,
         )
@@ -98,9 +100,10 @@ impl StealthConfig {
         format!(
             r"(() => {{
   const loc = {locale}; const tz = {tz};
+  const ipf = window.__cosmiumPf;
   const wrap = (Ctor, injectTz) => {{
-    const Orig = Ctor;
-    return function(...args) {{
+    const Orig = Ctor; const nm = Ctor.name;
+    const fn = function(...args) {{
       if (args.length === 0 || args[0] === undefined) args[0] = loc;
       if (injectTz && tz) {{
         const opts = args[1] && typeof args[1] === 'object' ? args[1] : {{}};
@@ -108,6 +111,9 @@ impl StealthConfig {
       }}
       return new Orig(...args);
     }};
+    Object.defineProperty(fn, 'name', {{ value: nm, configurable: true }});
+    if (ipf) ipf.add(fn);
+    return fn;
   }};
   Intl.DateTimeFormat = wrap(Intl.DateTimeFormat, true);
   Intl.NumberFormat = wrap(Intl.NumberFormat, false);
@@ -126,10 +132,10 @@ impl StealthConfig {
             r"(() => {{
   const HL = {hl};
   const origDesc = Object.getOwnPropertyDescriptor(History.prototype, 'length');
-  Object.defineProperty(History.prototype, 'length', {{
-    get() {{ const real = origDesc.get.call(this); return real < HL ? HL : real; }},
-    configurable: true,
-  }});
+  const hlFn = function() {{ const real = origDesc.get.call(this); return real < HL ? HL : real; }};
+  Object.defineProperty(hlFn, 'name', {{ value: 'get length', configurable: true }});
+  const hpf = window.__cosmiumPf; if (hpf) hpf.add(hlFn);
+  Object.defineProperty(History.prototype, 'length', {{ get: hlFn, configurable: true }});
   const exts = {exts};
   const dlCount = {dl};
   if (window.chrome) {{
