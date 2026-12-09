@@ -37,10 +37,11 @@
     };
     Object.defineProperty(stackGet, 'name', { value: 'get stack', configurable: true });
     pf.add(stackGet);
+    const stackSet = function(v) { if (origStack.set) origStack.set.call(this, v); };
+    Object.defineProperty(stackSet, 'name', { value: 'set stack', configurable: true });
+    pf.add(stackSet);
     Object.defineProperty(Error.prototype, 'stack', {
-      get: stackGet,
-      set(v) { if (origStack.set) origStack.set.call(this, v); },
-      configurable: true,
+      get: stackGet, set: stackSet, configurable: true,
     });
   }
   try { delete Error.prepareStackTrace; } catch (_) {}

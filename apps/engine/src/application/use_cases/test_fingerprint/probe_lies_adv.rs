@@ -33,8 +33,33 @@ pub(super) fn advanced_lie_probes() -> Vec<ProbeDef> {
             "true",
         ),
         simple(
+            "lie_error_stack_setter",
+            "(()=>{const d=Object.getOwnPropertyDescriptor(Error.prototype,'stack');return String(!!d&&!!d.set&&Function.prototype.toString.call(d.set).includes('[native code]'));})()",
+            "true",
+        ),
+        simple(
             "iframe_device_pixel_ratio",
             "(()=>{const f=document.getElementById('f');return f?String(f.contentWindow.devicePixelRatio===window.devicePixelRatio):'skip'})()",
+            "true",
+        ),
+        simple(
+            "matchmedia_color_gamut_srgb",
+            "String(matchMedia('(color-gamut: srgb)').matches)",
+            "true",
+        ),
+        simple(
+            "matchmedia_forced_colors_none",
+            "String(matchMedia('(forced-colors: none)').matches)",
+            "true",
+        ),
+        simple(
+            "matchmedia_contrast_none",
+            "String(matchMedia('(prefers-contrast: no-preference)').matches)",
+            "true",
+        ),
+        simple(
+            "matchmedia_dynamic_range",
+            "String(matchMedia('(dynamic-range: standard)').matches)",
             "true",
         ),
     ]

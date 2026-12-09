@@ -42,10 +42,8 @@ impl StealthConfig {
     if (dh && parseInt(dh[1]) !== {h}) return mmW(r, false);
     if (dw && parseInt(dw[1]) === {w}) return mmW(r, true);
     if (dh && parseInt(dh[1]) === {h}) return mmW(r, true);
-    if (/prefers-color-scheme:\s*light/.test(q)) return mmW(r, true);
-    if (/prefers-color-scheme:\s*dark/.test(q)) return mmW(r, false);
-    if (/prefers-reduced-motion:\s*no-preference/.test(q)) return mmW(r, true);
-    if (/prefers-reduced-motion:\s*reduce/.test(q)) return mmW(r, false);
+    const mmO = [[/prefers-color-scheme:\s*light/,1],[/prefers-color-scheme:\s*dark/,0],[/prefers-reduced-motion:\s*no-preference/,1],[/prefers-reduced-motion:\s*reduce/,0],[/prefers-contrast:\s*no-preference/,1],[/prefers-contrast:\s*(more|less|custom)/,0],[/forced-colors:\s*none/,1],[/forced-colors:\s*active/,0],[/color-gamut:\s*srgb/,1],[/color-gamut:\s*p3/,0],[/dynamic-range:\s*standard/,1],[/dynamic-range:\s*high/,0],[/inverted-colors:\s*none/,1],[/inverted-colors:\s*inverted/,0]];
+    for (const [re,v] of mmO) if (re.test(q)) return mmW(r, !!v);
     return r;
   }};
   if (pf) pf.add(mmFn);
