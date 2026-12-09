@@ -1,0 +1,89 @@
+# cosmium patch: 0037-spoof-ua-platform-in-client-hint-headers
+# Authored: 2026-12-09
+# Chromium base: 158.0.8127.37
+#
+# Describe the detection vector this patch fixes:
+# - target file(s): components/embedder_support/user_agent_utils.cc
+# - what changed: GetUserAgentMetadata() now reads the platform, platform
+#                 version, architecture and bitness from --cosmium-ua-*
+#                 switches. Sec-CH-UA-Platform no longer names the host OS.
+#                 With --user-agent set, the high-entropy values stay filled.
+# - profile fields read: client_hints.platform, client_hints.platform_version,
+#                        client_hints.architecture, client_hints.bitness
+# - test: scripts/test-fingerprint.sh probes ch_platform_header, ua_pv,
+#         ua_arch and ua_bitness
+#
+diff --git a/components/embedder_support/user_agent_utils.cc b/components/embedder_support/user_agent_utils.cc
+index 55caa79441..751e4a4045 100644
+--- a/components/embedder_support/user_agent_utils.cc
++++ b/components/embedder_support/user_agent_utils.cc
+@@ -11,6 +11,7 @@
+ #include <optional>
+ #include <string>
+ #include <string_view>
++#include <utility>
+ #include <vector>
+ 
+ #include "base/android/device_info.h"
+@@ -649,6 +650,20 @@ std::string GetPlatformForUAMetadata() {
+ #endif
+ }
+ 
++// Cosmium: Report the platform, platform version, architecture and bitness
++// from the profile in the UA-CH request headers and in the high-entropy values.
++// Blink only overrides navigator.userAgentData in the renderer, so without this
++// the Sec-CH-UA-Platform header still names the host OS.
++//
++// The values are read from --cosmium-ua-platform, --cosmium-ua-platform-version,
++// --cosmium-ua-arch and --cosmium-ua-bitness (passed by the Rust engine from the
++// profile's client_hints). Each falls back to the real value when absent.
++static std::string CosmiumSwitchOr(const char* name, std::string fallback) {
++  const auto* cmd = base::CommandLine::ForCurrentProcess();
++  return cmd->HasSwitch(name) ? cmd->GetSwitchValueASCII(name)
++                              : std::move(fallback);
++}
++
+ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
+   blink::UserAgentMetadata metadata;
+ 
+@@ -656,7 +671,8 @@ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
+   metadata.brand_version_list =
+       GetUserAgentBrandMajorVersionListInternal(std::nullopt);
+   metadata.mobile = GetMobileBitForUAMetadata();
+-  metadata.platform = GetPlatformForUAMetadata();
++  metadata.platform =
++      CosmiumSwitchOr("cosmium-ua-platform", GetPlatformForUAMetadata());
+ 
+   // For users providing a valid user-agent override via the command line:
+   // If kUACHOverrideBlank is enabled, set user-agent metadata with the
+@@ -665,7 +681,11 @@ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
+   // Notes: Sending low entropy hints with empty values may cause requests being
+   // blocked by web application firewall software, etc.
+   std::optional<std::string> custom_ua = GetUserAgentFromCommandLine();
+-  if (custom_ua.has_value()) {
++  // Cosmium: the engine always sets --user-agent. Keep the high-entropy values
++  // in that case, or getHighEntropyValues() returns empty strings.
++  if (custom_ua.has_value() &&
++      !base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "cosmium-ua-platform")) {
+     return base::FeatureList::IsEnabled(blink::features::kUACHOverrideBlank)
+                ? blink::UserAgentMetadata()
+                : metadata;
+@@ -679,12 +699,14 @@ blink::UserAgentMetadata GetUserAgentMetadata(bool only_low_entropy_ch) {
+   metadata.brand_full_version_list =
+       GetUserAgentBrandFullVersionListInternal(std::nullopt);
+   metadata.full_version = CosmiumSpoofedFullVersion();
+-  metadata.architecture = GetCpuArchitecture();
++  metadata.architecture =
++      CosmiumSwitchOr("cosmium-ua-arch", GetCpuArchitecture());
+   metadata.model = BuildModelInfo();
+   metadata.form_factors = GetFormFactorsClientHint(metadata, metadata.mobile);
+-  metadata.bitness = GetCpuBitness();
++  metadata.bitness = CosmiumSwitchOr("cosmium-ua-bitness", GetCpuBitness());
+   metadata.wow64 = IsWoW64();
+-  metadata.platform_version = GetPlatformVersion();
++  metadata.platform_version =
++      CosmiumSwitchOr("cosmium-ua-platform-version", GetPlatformVersion());
+   return metadata;
+ }
+ 
