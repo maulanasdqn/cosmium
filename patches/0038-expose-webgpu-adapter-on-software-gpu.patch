@@ -1,0 +1,514 @@
+# cosmium patch: 0038-expose-webgpu-adapter-on-software-gpu
+# Authored: 2026-12-09
+# Chromium base: 158.0.8127.37
+#
+# Describe the detection vector this patch fixes:
+# - target file(s): gpu/command_buffer/service/webgpu_decoder_impl.cc,
+#                   content/browser/gpu/gpu_process_host.cc,
+#                   content/browser/renderer_host/render_process_host_impl.cc,
+#                   third_party/blink/renderer/modules/webgpu/gpu_adapter.cc,
+#                   gpu_device.cc, gpu_supported_limits.{h,cc},
+#                   gpu_supported_features.{h,cc}
+# - what changed: On a host without a GPU, requestAdapter() returned null
+#                 because Chrome blocks the SwiftShader adapter without
+#                 --enable-unsafe-webgpu. With --cosmium-webgpu-vendor set, the
+#                 GPU process allows the fallback adapter and ignores only the
+#                 CPUAdapter blocklist reason. The safety level does not change,
+#                 so no unsafe APIs or chromium-experimental features appear.
+#                 A page that sets forceFallbackAdapter still gets null.
+#                 Blink reports isFallbackAdapter false, the profile limits,
+#                 and the profile feature list. requestDevice() accepts values
+#                 up to the reported limits, gives Dawn the real limits, and
+#                 reports the requested values in GPUDevice.limits. A value
+#                 above a reported limit is rejected with the Dawn error text.
+# - profile fields read: gpu.webgpu_adapter.vendor, limits, excluded_features,
+#                        extra_features
+# - test: scripts/test-fingerprint.sh probes webgpu_adapter, webgpu_fallback,
+#         webgpu_tex2d, webgpu_invocations, webgpu_no_astc,
+#         webgpu_no_experimental, webgpu_device, webgpu_limit_error,
+#         webgpu_force_fallback
+#
+diff --git a/content/browser/gpu/gpu_process_host.cc b/content/browser/gpu/gpu_process_host.cc
+index 1b29f20028..6117cdc90f 100644
+--- a/content/browser/gpu/gpu_process_host.cc
++++ b/content/browser/gpu/gpu_process_host.cc
+@@ -257,6 +257,9 @@ GpuTerminationStatus ConvertToGpuTerminationStatus(
+ 
+ // Command-line switches to propagate to the GPU process.
+ static const char* const kSwitchNames[] = {
++    // cosmium: the WebGPU decoder in the GPU process reads this switch to
++    // allow the software adapter for a profile with a WebGPU adapter.
++    "cosmium-webgpu-vendor",
+     sandbox::policy::switches::kDisableSeccompFilterSandbox,
+     sandbox::policy::switches::kGpuSandboxAllowSysVShm,
+     sandbox::policy::switches::kGpuSandboxFailuresFatal,
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index 3e0ad965f3..20f0104879 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -3916,6 +3916,9 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
+       "cosmium-webgpu-vendor",
+       "cosmium-webgpu-architecture",
+       "cosmium-webgpu-subgroup-sizes",
++      "cosmium-webgpu-limits",
++      "cosmium-webgpu-exclude-features",
++      "cosmium-webgpu-extra-features",
+       "cosmium-fonts",
+       "cosmium-media-devices",
+       "cosmium-audio-base-latency",
+diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+index aac28018fd..88e908bdd8 100644
+--- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
++++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+@@ -13,6 +13,7 @@
+ 
+ #include "base/auto_reset.h"
+ #include "base/bits.h"
++#include "base/command_line.h"
+ #include "base/compiler_specific.h"
+ #include "base/feature_list.h"
+ #include "base/logging.h"
+@@ -1351,6 +1352,16 @@ bool WebGPUDecoderImpl::IsFeatureExposed(wgpu::FeatureName feature) const {
+   }
+ }
+ 
++// Cosmium: a profile with a WebGPU adapter must get an adapter on a host
++// without a GPU, as the real GPU would give one. Allow the SwiftShader
++// fallback adapter for that case only. The safety level does not change, so
++// the unsafe APIs and the experimental features stay hidden as in stable
++// Chrome.
++static bool CosmiumAllowsFallbackAdapter() {
++  return base::CommandLine::ForCurrentProcess()->HasSwitch(
++      "cosmium-webgpu-vendor");
++}
++
+ template <typename CallbackInfo>
+ WGPUFuture WebGPUDecoderImpl::RequestAdapterImpl(
+     WGPUInstance instance,
+@@ -1377,10 +1388,18 @@ WGPUFuture WebGPUDecoderImpl::RequestAdapterImpl(
+     feature_level = wgpu::FeatureLevel::Compatibility;
+   }
+ 
+-  wgpu::Adapter adapter = CreatePreferredAdapter(
+-      static_cast<wgpu::PowerPreference>(options->powerPreference),
+-      options->forceFallbackAdapter || force_fallback_adapter, feature_level,
+-      webgpu_on_vk_gl_interop_);
++  // Cosmium: a page that asks for the fallback adapter gets no adapter, as in
++  // stable Chrome without --enable-unsafe-webgpu.
++  const bool cosmium_hide_fallback =
++      options->forceFallbackAdapter && CosmiumAllowsFallbackAdapter() &&
++      safety_level_ != webgpu::SafetyLevel::kUnsafe;
++  wgpu::Adapter adapter =
++      cosmium_hide_fallback
++          ? wgpu::Adapter()
++          : CreatePreferredAdapter(
++                static_cast<wgpu::PowerPreference>(options->powerPreference),
++                options->forceFallbackAdapter || force_fallback_adapter,
++                feature_level, webgpu_on_vk_gl_interop_);
+ 
+   if (adapter == nullptr) {
+     // There are no adapters to return since webgpu is not supported here
+@@ -1689,7 +1708,8 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+   // The fallback adapter is SwiftShader, which is only allowed with
+   // --enable-unsafe-webgpu. Don't make Dawn load it otherwise.
+   const bool allow_fallback_adapter =
+-      safety_level_ == webgpu::SafetyLevel::kUnsafe;
++      safety_level_ == webgpu::SafetyLevel::kUnsafe ||
++      CosmiumAllowsFallbackAdapter();
+   if (force_fallback && !allow_fallback_adapter) {
+     return nullptr;
+   }
+@@ -1837,7 +1857,15 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     wgpu::AdapterInfo adapter_info = {};
+     adapter.GetInfo(&adapter_info);
+ 
+-    if (use_blocklist() && IsWebGPUAdapterBlocklisted(adapter).blocked) {
++    // Cosmium: ignore only the CPU adapter reason. Every other blocklist
++    // reason still applies.
++    WebGPUBlocklistOptions cosmium_blocklist_options;
++    if (CosmiumAllowsFallbackAdapter()) {
++      cosmium_blocklist_options.ignores = WebGPUBlocklistReason::CPUAdapter;
++    }
++    if (use_blocklist() &&
++        IsWebGPUAdapterBlocklisted(adapter, cosmium_blocklist_options)
++            .blocked) {
+       return false;
+     }
+ 
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
+index 1e32860546..4c4f0a23ce 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter.cc
+@@ -46,11 +46,14 @@ GPUSupportedFeatures* MakeFeatureNameSet(wgpu::Adapter adapter) {
+   for (const auto& f : features_span) {
+     auto feature_name_enum_optional =
+         GPUSupportedFeatures::ToV8FeatureNameEnum(f);
+-    if (feature_name_enum_optional) {
++    if (feature_name_enum_optional &&
++        !GPUSupportedFeatures::CosmiumIsExcluded(
++            feature_name_enum_optional.value())) {
+       features->AddFeatureName(
+           V8GPUFeatureName(feature_name_enum_optional.value()));
+       }
+   }
++  GPUSupportedFeatures::CosmiumAddExtraFeatures(features);
+   return features;
+ }
+ 
+@@ -156,13 +159,18 @@ GPUAdapter::GPUAdapter(
+ 
+   GPUSupportedLimits::ComboLimits limits;
+   GetHandle().GetLimits(limits.GetLinked());
++  GPUSupportedLimits::CosmiumApplyLimits(&limits);
+   limits_ = MakeGarbageCollected<GPUSupportedLimits>(limits);
+ 
+   info_ = CreateAdapterInfoForAdapter();
+ }
+ 
+ GPUAdapterInfo* GPUAdapter::CreateAdapterInfoForAdapter() {
+-  bool is_fallback_adapter = adapter_type_ == wgpu::AdapterType::CPU;
++  // Cosmium: a profile with a WebGPU adapter describes a hardware GPU.
++  bool is_fallback_adapter =
++      adapter_type_ == wgpu::AdapterType::CPU &&
++      !base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "cosmium-webgpu-vendor");
+ 
+   GPUAdapterInfo* info;
+   if (RuntimeEnabledFeatures::WebGPUDeveloperFeaturesEnabled()) {
+@@ -298,6 +306,12 @@ ScriptPromise<GPUDevice> GPUAdapter::requestDevice(
+                                       descriptor->requiredLimits(), resolver)) {
+       return promise;
+     }
++    GPUSupportedLimits::ComboLimits cosmium_real_limits;
++    GetHandle().GetLimits(cosmium_real_limits.GetLinked());
++    if (!limits_->CosmiumFitRequiredLimits(&required_limits,
++                                           cosmium_real_limits, resolver)) {
++      return promise;
++    }
+   }
+ 
+   // Use a set to prevent duplicate features.
+@@ -320,6 +334,12 @@ ScriptPromise<GPUDevice> GPUAdapter::requestDevice(
+             StrCat({"Unsupported feature: ", f.AsStringView()}));
+         return promise;
+       }
++      // Cosmium: Dawn cannot create a device with a profile feature that the
++      // real adapter does not have. GPUDevice.features still lists it.
++      if (GPUSupportedFeatures::CosmiumIsExtra(f.AsEnum()) &&
++          !GetHandle().HasFeature(AsDawnEnum(f))) {
++        continue;
++      }
+       required_features_set.insert(AsDawnEnum(f));
+     }
+   }
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_device.cc b/third_party/blink/renderer/modules/webgpu/gpu_device.cc
+index 457ff47318..879a9b12ed 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_device.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_device.cc
+@@ -185,12 +185,23 @@ void GPUDevice::Initialize(wgpu::Device handle,
+   wgpu::SupportedFeatures features;
+   GetHandle().GetFeatures(&features);
+   features_ = MakeGarbageCollected<GPUSupportedFeatures>(features);
++  if (descriptor->hasRequiredFeatures()) {
++    for (const V8GPUFeatureName& f : descriptor->requiredFeatures()) {
++      if (GPUSupportedFeatures::CosmiumIsExtra(f.AsEnum())) {
++        features_->AddFeatureName(f);
++      }
++    }
++  }
+ 
+   queue_ = MakeGarbageCollected<GPUQueue>(this, GetHandle().GetQueue(),
+                                           descriptor->defaultQueue()->label());
+ 
+   GPUSupportedLimits::ComboLimits limits;
+   GetHandle().GetLimits(limits.GetLinked());
++  if (descriptor->hasRequiredLimits()) {
++    GPUSupportedLimits::CosmiumRestoreRequestedLimits(
++        &limits, descriptor->requiredLimits());
++  }
+   limits_ = MakeGarbageCollected<GPUSupportedLimits>(limits);
+ 
+   adapter_info_ = adapter_->CreateAdapterInfoForAdapter();
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_supported_features.cc b/third_party/blink/renderer/modules/webgpu/gpu_supported_features.cc
+index 7726246418..f2418ec244 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_supported_features.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_supported_features.cc
+@@ -4,8 +4,70 @@
+ 
+ #include "third_party/blink/renderer/modules/webgpu/gpu_supported_features.h"
+ 
++#include <algorithm>
++#include <optional>
++#include <string>
++#include <string_view>
++#include <vector>
++
++#include "base/command_line.h"
++#include "base/containers/flat_map.h"
++#include "base/no_destructor.h"
++#include "base/strings/string_split.h"
++
+ namespace blink {
+ 
++namespace {
++
++const std::vector<std::string>& CosmiumFeatureList(const char* switch_name) {
++  static const base::NoDestructor<
++      base::flat_map<std::string, std::vector<std::string>>>
++      lists([] {
++        base::flat_map<std::string, std::vector<std::string>> parsed;
++        const auto* cosmium_cmd = base::CommandLine::ForCurrentProcess();
++        for (const char* cosmium_switch :
++             {"cosmium-webgpu-exclude-features",
++              "cosmium-webgpu-extra-features"}) {
++          parsed[cosmium_switch] = base::SplitString(
++              cosmium_cmd->GetSwitchValueASCII(cosmium_switch), ",",
++              base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
++        }
++        return parsed;
++      }());
++  return lists->at(switch_name);
++}
++
++bool CosmiumListHas(const char* switch_name, V8GPUFeatureName::Enum feature) {
++  return std::ranges::contains(
++      CosmiumFeatureList(switch_name),
++      std::string_view(V8GPUFeatureName(feature).AsCStr()));
++}
++
++}  // namespace
++
++// static
++bool GPUSupportedFeatures::CosmiumIsExcluded(V8GPUFeatureName::Enum feature) {
++  return CosmiumListHas("cosmium-webgpu-exclude-features", feature);
++}
++
++// static
++bool GPUSupportedFeatures::CosmiumIsExtra(V8GPUFeatureName::Enum feature) {
++  return CosmiumListHas("cosmium-webgpu-extra-features", feature);
++}
++
++// static
++void GPUSupportedFeatures::CosmiumAddExtraFeatures(
++    GPUSupportedFeatures* features) {
++  for (const std::string& cosmium_name :
++       CosmiumFeatureList("cosmium-webgpu-extra-features")) {
++    std::optional<V8GPUFeatureName> cosmium_feature =
++        V8GPUFeatureName::Create(String::FromUtf8(cosmium_name));
++    if (cosmium_feature) {
++      features->AddFeatureName(*cosmium_feature);
++    }
++  }
++}
++
+ std::optional<V8GPUFeatureName::Enum> GPUSupportedFeatures::ToV8FeatureNameEnum(
+     wgpu::FeatureName f) {
+   switch (f) {
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_supported_features.h b/third_party/blink/renderer/modules/webgpu/gpu_supported_features.h
+index 81faf44f27..7bdd684969 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_supported_features.h
++++ b/third_party/blink/renderer/modules/webgpu/gpu_supported_features.h
+@@ -30,6 +30,13 @@ class GPUSupportedFeatures : public ScriptWrappable,
+ 
+   void AddFeatureName(const V8GPUFeatureName feature_name);
+ 
++  // Cosmium: the profile feature list. Features in
++  // --cosmium-webgpu-exclude-features are hidden, and features in
++  // --cosmium-webgpu-extra-features are shown.
++  static bool CosmiumIsExcluded(V8GPUFeatureName::Enum feature);
++  static bool CosmiumIsExtra(V8GPUFeatureName::Enum feature);
++  static void CosmiumAddExtraFeatures(GPUSupportedFeatures* features);
++
+   const HashSet<String>& FeatureNameSet() const { return features_; }
+   // Fast path, it allows to avoid hash computation from string for
+   // checking features.
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
+index 1804a0ca28..2b642a7b90 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.cc
+@@ -5,8 +5,17 @@
+ #include "third_party/blink/renderer/modules/webgpu/gpu_supported_limits.h"
+ 
+ #include <algorithm>
++#include <bit>
++#include <string>
++#include <string_view>
++#include <vector>
+ 
++#include "base/command_line.h"
++#include "base/containers/flat_map.h"
++#include "base/no_destructor.h"
+ #include "base/numerics/checked_math.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_union_undefined_unsignedlonglongenforcerange.h"
+ #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_extent_3d_dict.h"
+ #include "third_party/blink/renderer/core/dom/dom_exception.h"
+@@ -66,6 +75,56 @@ template <>
+ constexpr uint64_t UndefinedLimitValue<uint64_t>() {
+   return wgpu::kLimitU64Undefined;
+ }
++
++// Cosmium: the limits from --cosmium-webgpu-limits, a comma-separated list of
++// name=value pairs with GPUSupportedLimits attribute names.
++const base::flat_map<std::string, uint64_t>& CosmiumLimitValues() {
++  static const base::NoDestructor<base::flat_map<std::string, uint64_t>>
++      values([] {
++        base::flat_map<std::string, uint64_t> parsed;
++        const auto* cosmium_cmd = base::CommandLine::ForCurrentProcess();
++        for (const auto& cosmium_entry : base::SplitString(
++                 cosmium_cmd->GetSwitchValueASCII("cosmium-webgpu-limits"),
++                 ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
++          const std::vector<std::string> cosmium_pair =
++              base::SplitString(cosmium_entry, "=", base::TRIM_WHITESPACE,
++                                base::SPLIT_WANT_NONEMPTY);
++          uint64_t cosmium_value = 0;
++          if (cosmium_pair.size() != 2 ||
++              !base::StringToUint64(cosmium_pair[1], &cosmium_value)) {
++            continue;
++          }
++          parsed[cosmium_pair[0]] = cosmium_value;
++        }
++        return parsed;
++      }());
++  return *values;
++}
++
++// Cosmium: for an alignment limit a smaller value is better. For every other
++// limit a larger value is better.
++constexpr bool CosmiumIsAlignmentLimit(std::string_view name) {
++  return name.starts_with("min");
++}
++
++template <typename T>
++bool CosmiumIsBetter(std::string_view name, T value, T than) {
++  return CosmiumIsAlignmentLimit(name) ? value < than : value > than;
++}
++
++// Cosmium: the same text that Dawn gives when a required limit is better than
++// the adapter limit.
++String CosmiumLimitError(const char* name,
++                         uint64_t required,
++                         uint64_t supported) {
++  return Format(
++      "Required limit ({}) is {} the supported limit ({}).\n"
++      " - While validating {}\n"
++      " - While validating required limits\n",
++      required,
++      CosmiumIsAlignmentLimit(name) ? "lower than" : "greater than",
++      supported, name);
++}
+ }  // namespace
+ 
+ // GPUSupportedLimits
+@@ -133,6 +192,86 @@ bool GPUSupportedLimits::Populate(
+ SUPPORTED_LIMITS(X)
+ #undef X
+ 
++// static
++void GPUSupportedLimits::CosmiumApplyLimits(ComboLimits* limits) {
++  const auto& cosmium_values = CosmiumLimitValues();
++#define X(name)                                                       \
++  if (auto it = cosmium_values.find(#name); it != cosmium_values.end()) { \
++    base::CheckedNumeric<decltype(limits->name)> cosmium_value{it->second}; \
++    if (cosmium_value.IsValid()) {                                    \
++      limits->name = cosmium_value.ValueOrDie();                      \
++    }                                                                 \
++  }
++  SUPPORTED_LIMITS(X)
++#undef X
++}
++
++// Cosmium: a page can ask requestDevice() for any value up to the reported
++// limit. Ask Dawn for the real limit instead when the value is above it, and
++// reject a value above the reported limit as Dawn does.
++bool GPUSupportedLimits::CosmiumFitRequiredLimits(
++    ComboLimits* required,
++    const ComboLimits& real,
++    ScriptPromiseResolverBase* resolver) const {
++  const auto& cosmium_values = CosmiumLimitValues();
++#define X(name)                                                              \
++  if (cosmium_values.contains(#name)) {                                      \
++    using T = decltype(required->name);                                      \
++    const T cosmium_value = required->name;                                  \
++    if (cosmium_value != UndefinedLimitValue<T>()) {                         \
++      if (CosmiumIsBetter<T>(#name, cosmium_value, limits_.name)) {          \
++        resolver->RejectWithDOMException(                                    \
++            DOMExceptionCode::kOperationError,                               \
++            CosmiumLimitError(#name, cosmium_value, limits_.name));          \
++        return false;                                                        \
++      }                                                                      \
++      if (CosmiumIsBetter<T>(#name, cosmium_value, real.name) &&             \
++          (!CosmiumIsAlignmentLimit(#name) ||                                \
++           std::has_single_bit(cosmium_value))) {                            \
++        required->name = real.name;                                          \
++      }                                                                      \
++    }                                                                        \
++  }
++  SUPPORTED_LIMITS(X)
++#undef X
++  return true;
++}
++
++// Cosmium: report the value the page asked for in GPUDevice.limits, not the
++// real limit that CosmiumFitRequiredLimits() gave to Dawn.
++// static
++void GPUSupportedLimits::CosmiumRestoreRequestedLimits(
++    ComboLimits* device_limits,
++    const HeapVector<
++        std::pair<String,
++                  Member<V8UnionUndefinedOrUnsignedLongLongEnforceRange>>>&
++        in) {
++  const auto& cosmium_values = CosmiumLimitValues();
++  if (cosmium_values.empty()) {
++    return;
++  }
++  for (const auto& [limitName, limitRawValue] : in) {
++    if (limitRawValue->IsUndefined()) {
++      continue;
++    }
++    const uint64_t cosmium_requested =
++        limitRawValue->GetAsUnsignedLongLongEnforceRange();
++#define X(name)                                                              \
++  if (limitName == #name && cosmium_values.contains(#name)) {                \
++    using T = decltype(device_limits->name);                                 \
++    base::CheckedNumeric<T> cosmium_value{cosmium_requested};                \
++    if (cosmium_value.IsValid() &&                                           \
++        CosmiumIsBetter<T>(#name, cosmium_value.ValueOrDie(),                \
++                           device_limits->name)) {                           \
++      device_limits->name = cosmium_value.ValueOrDie();                      \
++    }                                                                        \
++    continue;                                                                \
++  }
++    SUPPORTED_LIMITS(X)
++#undef X
++  }
++}
++
+ // GPUSupportedLimits::ComboLimits
+ 
+ GPUSupportedLimits::ComboLimits::ComboLimits() = default;
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.h b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.h
+index 998c0b0e67..c1c66953d3 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.h
++++ b/third_party/blink/renderer/modules/webgpu/gpu_supported_limits.h
+@@ -51,6 +51,19 @@ class GPUSupportedLimits final : public ScriptWrappable {
+           in,
+       ScriptPromiseResolverBase*);
+ 
++  // Cosmium: report the limits from --cosmium-webgpu-limits instead of the
++  // real adapter limits, and keep requestDevice() consistent with them.
++  static void CosmiumApplyLimits(ComboLimits* limits);
++  bool CosmiumFitRequiredLimits(ComboLimits* required,
++                                const ComboLimits& real,
++                                ScriptPromiseResolverBase* resolver) const;
++  static void CosmiumRestoreRequestedLimits(
++      ComboLimits* device_limits,
++      const HeapVector<
++          std::pair<String,
++                    Member<V8UnionUndefinedOrUnsignedLongLongEnforceRange>>>&
++          in);
++
+   GPUSupportedLimits(const GPUSupportedLimits&) = delete;
+   GPUSupportedLimits& operator=(const GPUSupportedLimits&) = delete;
+ 
