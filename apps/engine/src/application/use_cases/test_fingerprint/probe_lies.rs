@@ -166,5 +166,21 @@ fn consistency_probes() -> Vec<ProbeDef> {
             "String(Function.prototype.toString.call(Date.prototype.getTimezoneOffset).includes('[native code]'))",
             "true",
         ),
+        simple(
+            "matchmedia_prefers_light",
+            "String(matchMedia('(prefers-color-scheme: light)').matches)",
+            "true",
+        ),
+        simple("screen_is_extended", "typeof screen.isExtended", "boolean"),
+        simple(
+            "connection_type",
+            "typeof navigator.connection?.type",
+            "string",
+        ),
+        simple(
+            "notification_permission_consistent",
+            "await navigator.permissions.query({name:'notifications'}).then(r=>String(r.state===Notification.permission))",
+            "true",
+        ),
     ]
 }

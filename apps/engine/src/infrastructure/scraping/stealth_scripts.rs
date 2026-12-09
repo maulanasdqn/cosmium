@@ -30,6 +30,7 @@ impl StealthConfig {
   d('availLeft', {al}); d('availTop', {at});
   d('colorDepth', {cd}); d('pixelDepth', {cd});
   Object.defineProperty(W, 'devicePixelRatio', {{ get: () => {dpr}, configurable: true }});
+  d('isExtended', false);
   const origMM = W.matchMedia.bind(W);
   W.matchMedia = function(q) {{
     const r = origMM(q);
@@ -39,6 +40,10 @@ impl StealthConfig {
     if (dh && parseInt(dh[1]) !== {h}) return {{ ...r, matches: false }};
     if (dw && parseInt(dw[1]) === {w}) return {{ ...r, matches: true }};
     if (dh && parseInt(dh[1]) === {h}) return {{ ...r, matches: true }};
+    if (/prefers-color-scheme:\s*light/.test(q)) return {{ ...r, matches: true }};
+    if (/prefers-color-scheme:\s*dark/.test(q)) return {{ ...r, matches: false }};
+    if (/prefers-reduced-motion:\s*no-preference/.test(q)) return {{ ...r, matches: true }};
+    if (/prefers-reduced-motion:\s*reduce/.test(q)) return {{ ...r, matches: false }};
     return r;
   }};
 }})();",

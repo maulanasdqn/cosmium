@@ -29,6 +29,25 @@ impl StealthConfig {
         )
     }
 
+    #[expect(
+        clippy::unused_self,
+        reason = "consistent API surface with other stealth scripts"
+    )]
+    pub fn notification_script(&self) -> String {
+        String::from(
+            r"(() => {
+  if (typeof Notification === 'undefined') return;
+  const pf = window.__cosmiumPf;
+  const asFn = (fn) => { if (pf) pf.add(fn); return fn; };
+  Notification.requestPermission = asFn(function requestPermission(cb) {
+    const p = Notification.permission || 'default';
+    if (typeof cb === 'function') cb(p);
+    return Promise.resolve(p);
+  });
+})();",
+        )
+    }
+
     pub fn inner_dimensions_script(&self) -> String {
         format!(
             r"(() => {{

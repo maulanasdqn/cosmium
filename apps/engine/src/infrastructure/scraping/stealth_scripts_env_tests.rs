@@ -14,6 +14,7 @@ fn connection_script_embeds_profile_values() {
     assert!(js.contains(&format!("{}", cfg.connection_rtt)));
     assert!(js.contains(&format!("{}", cfg.connection_downlink)));
     assert!(js.contains("effectiveType"));
+    assert!(js.contains("'wifi'"));
     assert!(js.contains("NetworkInformation") || js.contains("proto"));
 }
 
