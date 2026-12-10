@@ -7,6 +7,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 
 use crate::domain::profile::{Profile, ProfileRepository};
+use crate::domain::scraping::ProxyGuard;
 use crate::domain::scraping::ScrapedPage;
 use crate::domain::scraping::detection::is_blocked;
 use crate::domain::scraping::port::PageScraper;
@@ -32,6 +33,7 @@ pub struct ScrapePageInput {
     pub headful: bool,
     pub wait_for_api: Option<String>,
     pub geo_sync: bool,
+    pub proxy_guard: ProxyGuard,
 }
 
 pub struct ScrapePageOutput {

@@ -86,3 +86,29 @@ jobs:
             echo "$offenders"
             exit 1
           fi
+
+  python-sdk:
+    name: python sdk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: test
+        working-directory: sdk/python
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+
+  node-sdk:
+    name: node sdk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+      - name: test
+        working-directory: sdk/node
+        run: npm test

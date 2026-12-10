@@ -13,6 +13,8 @@ pub enum ProfileCmd {
         target: PathBuf,
         #[arg(long)]
         strict: bool,
+        #[arg(long)]
+        proxy: Option<String>,
     },
     Show {
         target: PathBuf,
@@ -51,7 +53,11 @@ pub enum ProfileCmd {
 
 pub async fn execute(cmd: ProfileCmd, state: &CliState) -> Result<()> {
     match cmd {
-        ProfileCmd::Validate { target, strict } => ops::validate(target, strict, state).await,
+        ProfileCmd::Validate {
+            target,
+            strict,
+            proxy,
+        } => ops::validate(target, strict, proxy.as_deref(), state).await,
         ProfileCmd::Show { target } => ops::show(target, state).await,
         ProfileCmd::Flags { target } => ops::show_flags(target, state).await,
         ProfileCmd::List => ops::list(state).await,

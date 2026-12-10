@@ -6,7 +6,7 @@ use clap::Args;
 use crate::infrastructure::llm::OpenRouterClient;
 use crate::infrastructure::llm::openrouter::OpenRouterConfig;
 use crate::infrastructure::results::{ResultStore, Retention};
-use crate::infrastructure::scraping::{BrowserPool, PoolLimits};
+use crate::infrastructure::scraping::{BrowserPool, PoolLimits, SessionLimits, SessionStore};
 use crate::presentation::cli::state::CliState;
 use crate::presentation::http::AppState;
 
@@ -57,6 +57,12 @@ pub struct ServeArgs {
 
     #[arg(long, default_value_t = 300, env = "COSMIUM_BROWSER_IDLE_SECS")]
     pub browser_idle_secs: u64,
+
+    #[arg(long, default_value_t = 4, env = "COSMIUM_MAX_SESSIONS", value_parser = clap::value_parser!(u16).range(1..))]
+    pub max_sessions: u16,
+
+    #[arg(long, default_value_t = 1800, env = "COSMIUM_SESSION_TTL_SECS")]
+    pub session_ttl_secs: u64,
 }
 
 impl ServeArgs {
@@ -66,6 +72,13 @@ impl ServeArgs {
             max_pages: self.browser_max_pages,
             max_age: std::time::Duration::from_secs(self.browser_max_age_secs),
             idle_ttl: std::time::Duration::from_secs(self.browser_idle_secs),
+        }
+    }
+
+    const fn session_limits(&self) -> SessionLimits {
+        SessionLimits {
+            max_sessions: self.max_sessions as usize,
+            ttl: std::time::Duration::from_secs(self.session_ttl_secs),
         }
     }
 }
@@ -93,6 +106,7 @@ fn host_of(url: &str) -> &str {
 
 pub async fn execute(args: ServeArgs, state: &CliState) -> Result<()> {
     let browsers = BrowserPool::start(args.pool_limits());
+    let sessions = SessionStore::start(args.session_limits());
     let binary = args.binary.unwrap_or_else(|| state.binary.clone());
 
     let llm = build_llm(
@@ -118,6 +132,7 @@ pub async fn execute(args: ServeArgs, state: &CliState) -> Result<()> {
             },
         )),
         browsers,
+        sessions,
     };
 
     println!(

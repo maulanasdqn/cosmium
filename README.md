@@ -154,9 +154,12 @@ Schema: [`profiles/schema.json`](profiles/schema.json). Examples: `profiles/win1
 
 ```
 cosmium profile validate <name|path>           # schema + coherence check
+cosmium profile validate <name|path> \         # also check the proxy exit IP against the profile
+                         --proxy <url>
 cosmium profile show <name|path>               # parsed JSON dump
 cosmium profile flags <name|path>              # Chromium switches for the profile, one per line
 cosmium profile list                           # enumerate profiles in COSMIUM_PROFILES_DIR
+cosmium mcp [--binary PATH]                    # MCP server on stdio for AI agents
 cosmium profile generate --persona "..." \     # LLM: persona → coherent profile
                          --name <slug> \
                          (--save | --output PATH)
@@ -176,6 +179,101 @@ cosmium build [--from <phase>] [--only <phase>] # full Chromium build pipeline
 cosmium test fingerprint --profile <name|path>  # probe binary against profile, pass/fail report
                          [--binary PATH]
 ```
+
+### Proxies
+
+`cosmium scrape page --proxy <url>` (and `proxy` in the HTTP API) accepts these URL schemes:
+
+| Scheme | Authentication | DNS |
+|---|---|---|
+| `http://[user:pass@]host:port` | Basic, sent by Cosmium | resolved by the proxy |
+| `socks5://[user:pass@]host:port` | user and password (RFC 1929), sent by Cosmium | resolved by the proxy |
+| `socks5h://...` | same as `socks5://` | resolved by the proxy |
+
+Chrome connects to a local forwarder on `127.0.0.1`, and the forwarder adds the authentication and connects to the upstream proxy. Chrome cannot send a SOCKS5 password by itself, so the forwarder is necessary for authenticated SOCKS5. The forwarder sends host names to the SOCKS5 proxy and does not resolve them on the host, so DNS does not show the host location. Encode special characters in the user name or password with `%`, for example `%40` for `@`.
+
+### Proxy check before launch
+
+Before a scrape starts a browser with a proxy, Cosmium gets the exit IP, the country, the timezone and the latency through that proxy. It compares them with the profile:
+
+- A profile timezone with a different UTC offset than the exit IP timezone is a blocking mismatch. Set `locale.timezone` to the exit timezone, or use `--geo-sync`.
+- A first language whose region is not the exit country (for example `en-US` on an Indonesian IP) is a warning only.
+
+`--proxy-policy` on `cosmium scrape page` sets what happens:
+
+| Policy | Mismatch | Proxy does not answer |
+|---|---|---|
+| `off` | no check | no check |
+| `warn` (default) | log a warning | log a warning |
+| `block` | stop the launch on a blocking mismatch | stop the launch |
+
+Add `--require-proxy` to stop a scrape that has no proxy. In the HTTP API, send `"proxy_guard": {"policy": "block", "is_proxy_required": true}`.
+
+Check a profile and a proxy together before you use them:
+
+```bash
+cosmium profile validate win11_rtx3060_en-us --proxy http://user:pass@host:port
+```
+
+### Browser sessions (Playwright, Puppeteer, Selenium)
+
+`cosmium serve` can start a browser with a profile and give you its CDP endpoint, so your own automation code drives it:
+
+```bash
+curl -X POST localhost:3000/api/v1/sessions -H 'x-api-key: dev-key' \
+  -H 'content-type: application/json' \
+  -d '{"profile": "win11_rtx3060_en-us", "proxy": "socks5://user:pass@host:1080"}'
+# {"id":"38a4cc03abc72c8e","cdp_url":"ws://127.0.0.1:58823/devtools/browser/...", ...}
+```
+
+```python
+browser = playwright.chromium.connect_over_cdp(session["cdp_url"])
+page = browser.contexts[0].new_page()
+```
+
+| Route | Purpose |
+|---|---|
+| `POST /api/v1/sessions` | start a browser. Body: `profile`, and optional `proxy`, `headful`, `geo_sync`, `proxy_guard` |
+| `GET /api/v1/sessions` | list the open sessions |
+| `GET /api/v1/sessions/{id}` | get one session |
+| `DELETE /api/v1/sessions/{id}` | close the browser and delete its data dir |
+
+- Cosmium watches the browser and sets up every new page, also pages that your client opens: the UA and client-hint override, the local-network block and the focus emulation. On a browser without the Cosmium patches, it also adds the JS stealth layer. It does this right after the page opens, so do not navigate in the first few milliseconds of a new page.
+- `cdp_url` is on `127.0.0.1` of the server host. In Docker, run your client in the same container or network namespace.
+- Each session has its own data dir, so two sessions with the same profile do not share cookies.
+- `COSMIUM_MAX_SESSIONS` (default 4) limits open sessions; one more gives `429`. A session closes `COSMIUM_SESSION_TTL_SECS` (default 1800) after it opens, and all sessions close when the server stops.
+
+### MCP server for AI agents
+
+`cosmium mcp` is an MCP server on stdio. An AI agent (Claude Code, Claude Desktop, Cursor, Codex) can use it to open stealth browsers and drive them.
+
+```json
+{
+  "mcpServers": {
+    "cosmium": {
+      "command": "cosmium",
+      "args": ["mcp"],
+      "env": { "COSMIUM_BINARY": "/opt/cosmium/chrome", "COSMIUM_PROFILES_DIR": "/opt/cosmium/profiles" }
+    }
+  }
+}
+```
+
+With Claude Code: `claude mcp add cosmium -- cosmium mcp`.
+
+| Tool | Purpose |
+|---|---|
+| `list_profiles` | list the profiles |
+| `open_browser` | start a browser with a profile and an optional proxy; returns a session id |
+| `list_browsers`, `close_browser` | list or close sessions |
+| `navigate` | open a URL; returns the final URL and the title |
+| `get_text` | the visible text of the page |
+| `screenshot` | a JPEG of the viewport |
+| `click` | move the mouse along a human-like path to a CSS selector and click |
+| `type_text` | click an input, then type with human-like key timing |
+| `evaluate` | run a JavaScript expression and return its JSON value |
+
+The server logs to stderr. It uses the same session limits as `cosmium serve` (`--max-sessions`, default 4, and `--session-ttl-secs`, default 3600), and it closes all browsers when the client closes stdin.
 
 ### LLM-assisted profile authoring (OpenRouter)
 
@@ -350,6 +448,8 @@ An excerpt:
 | `OPENROUTER_MODEL` | `anthropic/claude-sonnet-4.6` | any OpenRouter model with JSON mode |
 | `OPENROUTER_REFERER` | _(unset)_ | optional `HTTP-Referer` header |
 | `OPENROUTER_TITLE` | _(unset)_ | optional `X-Title` header |
+| `COSMIUM_MAX_SESSIONS` | `4` | `serve`: most browser sessions open at one time |
+| `COSMIUM_SESSION_TTL_SECS` | `1800` | `serve`: a browser session closes this many seconds after it opens |
 
 A `.env` at repo root is auto-loaded.
 

@@ -18,7 +18,7 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | fingerprint | The set of browser properties that identify a unique session. |
 | patch | A Chromium source modification applied during the build. |
 | switch | A command-line flag passed to the Chromium binary at launch. |
-| session | A managed browser instance with injected stealth scripts. |
+| session | A managed browser instance with injected stealth scripts. Through the session API, a browser that a client drives over CDP. |
 | viewport | The visible area of a browser window, defined by width and height. |
 | endpoint | A CDP WebSocket address returned after the browser launches. |
 | pool | A set of reusable browser instances managed by age and page budget. |
@@ -29,6 +29,9 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | intercept | A network request filter that blocks tracking and telemetry domains. |
 | warmup | A pre-navigation step that loads a site's home page to build cookies. |
 | fontconfig | An XML configuration that maps profile font names to installed system fonts. |
+| exit | The public IP address, country and timezone where proxied traffic leaves the proxy. |
+| mismatch | A difference between the profile and the exit that a site can detect. |
+| guard | The proxy settings that decide if a launch continues after the exit check. |
 
 ## Technical verbs
 

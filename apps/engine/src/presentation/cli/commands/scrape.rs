@@ -6,6 +6,7 @@ use clap::{Args, Subcommand, ValueEnum};
 
 use crate::application::use_cases::scrape_page::{ScrapePage, ScrapePageInput};
 use crate::domain::scraping::request::ProxyConfig;
+use crate::domain::scraping::{ProxyGuard, ProxyPolicy};
 use crate::infrastructure::scraping::{BrowserPool, PoolLimits};
 use crate::presentation::cli::state::CliState;
 
@@ -75,6 +76,18 @@ pub struct ScrapePageArgs {
     pub wait_for_api: Option<String>,
     #[arg(long)]
     pub geo_sync: bool,
+
+    #[command(flatten)]
+    pub guard: ProxyGuardArgs,
+}
+
+#[derive(Debug, Args)]
+pub struct ProxyGuardArgs {
+    #[arg(long, default_value = "warn")]
+    pub proxy_policy: ProxyPolicy,
+
+    #[arg(long)]
+    pub require_proxy: bool,
 }
 
 pub async fn execute(cmd: ScrapeCmd, state: &CliState) -> Result<()> {
@@ -112,6 +125,10 @@ async fn execute_page(args: ScrapePageArgs, state: &CliState) -> Result<()> {
         headful: args.headful,
         wait_for_api: args.wait_for_api.clone(),
         geo_sync: args.geo_sync,
+        proxy_guard: ProxyGuard {
+            policy: args.guard.proxy_policy,
+            is_proxy_required: args.guard.require_proxy,
+        },
     };
     let outcome = uc.execute_with_retries(&input, args.retries).await;
     browsers.shutdown().await;

@@ -1,8 +1,11 @@
+pub mod browser_launch;
 pub mod build;
+pub mod check_proxy;
 pub mod format_scrape;
 pub mod generate_profile;
 pub mod list_profiles;
 pub mod mutate_profile;
+pub mod open_session;
 pub mod repair_profile;
 pub mod run_browser;
 pub mod scrape_page;

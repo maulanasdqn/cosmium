@@ -79,16 +79,6 @@ async fn type_char(page: &Page, ch: char, hold_ms: u64) {
     );
     let _ = page.execute(down).await;
 
-    let chr = key_evt(
-        DispatchKeyEventType::Char,
-        Some(key_str.clone()),
-        Some(key_str.clone()),
-        code.clone(),
-        vk,
-        None,
-    );
-    let _ = page.execute(chr).await;
-
     tokio::time::sleep(Duration::from_millis(hold_ms)).await;
 
     let up = key_evt(
