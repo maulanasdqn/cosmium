@@ -7,7 +7,7 @@ name = "cosmium"
 version = "0.6.2"
 description = "Python client for the Cosmium stealth browser server"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "See LICENSE in the Cosmium repository" }
 dependencies = []
 
