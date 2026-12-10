@@ -7,6 +7,7 @@ pub mod private_net;
 pub mod proxy_guard;
 pub mod proxy_pool;
 pub mod request;
+pub mod session;
 pub mod validation;
 pub mod workflow;
 
@@ -17,4 +18,5 @@ pub use port::{BrowserSession, CdpEndpoint, PageScraper};
 pub use proxy_guard::{ProxyGuard, ProxyPolicy};
 pub use proxy_pool::{ProxyPoolConfig, RotationStrategy};
 pub use request::{ProxyConfig, ScrapeRequest};
+pub use session::SessionInfo;
 pub use workflow::WorkflowStep;

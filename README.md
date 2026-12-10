@@ -179,6 +179,18 @@ cosmium test fingerprint --profile <name|path>  # probe binary against profile, 
                          [--binary PATH]
 ```
 
+### Proxies
+
+`cosmium scrape page --proxy <url>` (and `proxy` in the HTTP API) accepts these URL schemes:
+
+| Scheme | Authentication | DNS |
+|---|---|---|
+| `http://[user:pass@]host:port` | Basic, sent by Cosmium | resolved by the proxy |
+| `socks5://[user:pass@]host:port` | user and password (RFC 1929), sent by Cosmium | resolved by the proxy |
+| `socks5h://...` | same as `socks5://` | resolved by the proxy |
+
+Chrome connects to a local forwarder on `127.0.0.1`, and the forwarder adds the authentication and connects to the upstream proxy. Chrome cannot send a SOCKS5 password by itself, so the forwarder is necessary for authenticated SOCKS5. The forwarder sends host names to the SOCKS5 proxy and does not resolve them on the host, so DNS does not show the host location. Encode special characters in the user name or password with `%`, for example `%40` for `@`.
+
 ### Proxy check before launch
 
 Before a scrape starts a browser with a proxy, Cosmium gets the exit IP, the country, the timezone and the latency through that proxy. It compares them with the profile:
@@ -201,6 +213,34 @@ Check a profile and a proxy together before you use them:
 ```bash
 cosmium profile validate win11_rtx3060_en-us --proxy http://user:pass@host:port
 ```
+
+### Browser sessions (Playwright, Puppeteer, Selenium)
+
+`cosmium serve` can start a browser with a profile and give you its CDP endpoint, so your own automation code drives it:
+
+```bash
+curl -X POST localhost:3000/api/v1/sessions -H 'x-api-key: dev-key' \
+  -H 'content-type: application/json' \
+  -d '{"profile": "win11_rtx3060_en-us", "proxy": "socks5://user:pass@host:1080"}'
+# {"id":"38a4cc03abc72c8e","cdp_url":"ws://127.0.0.1:58823/devtools/browser/...", ...}
+```
+
+```python
+browser = playwright.chromium.connect_over_cdp(session["cdp_url"])
+page = browser.contexts[0].new_page()
+```
+
+| Route | Purpose |
+|---|---|
+| `POST /api/v1/sessions` | start a browser. Body: `profile`, and optional `proxy`, `headful`, `geo_sync`, `proxy_guard` |
+| `GET /api/v1/sessions` | list the open sessions |
+| `GET /api/v1/sessions/{id}` | get one session |
+| `DELETE /api/v1/sessions/{id}` | close the browser and delete its data dir |
+
+- Cosmium watches the browser and sets up every new page, also pages that your client opens: the UA and client-hint override, the local-network block and the focus emulation. On a browser without the Cosmium patches, it also adds the JS stealth layer. It does this right after the page opens, so do not navigate in the first few milliseconds of a new page.
+- `cdp_url` is on `127.0.0.1` of the server host. In Docker, run your client in the same container or network namespace.
+- Each session has its own data dir, so two sessions with the same profile do not share cookies.
+- `COSMIUM_MAX_SESSIONS` (default 4) limits open sessions; one more gives `429`. A session closes `COSMIUM_SESSION_TTL_SECS` (default 1800) after it opens, and all sessions close when the server stops.
 
 ### LLM-assisted profile authoring (OpenRouter)
 
@@ -375,6 +415,8 @@ An excerpt:
 | `OPENROUTER_MODEL` | `anthropic/claude-sonnet-4.6` | any OpenRouter model with JSON mode |
 | `OPENROUTER_REFERER` | _(unset)_ | optional `HTTP-Referer` header |
 | `OPENROUTER_TITLE` | _(unset)_ | optional `X-Title` header |
+| `COSMIUM_MAX_SESSIONS` | `4` | `serve`: most browser sessions open at one time |
+| `COSMIUM_SESSION_TTL_SECS` | `1800` | `serve`: a browser session closes this many seconds after it opens |
 
 A `.env` at repo root is auto-loaded.
 
