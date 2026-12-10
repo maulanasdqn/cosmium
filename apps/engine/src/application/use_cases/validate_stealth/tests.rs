@@ -87,18 +87,25 @@ fn botcheck_access_denied_fails() {
 }
 
 #[test]
-fn builtin_targets_default_three() {
+fn builtin_targets_default_five() {
     let targets = builtin_targets(None);
-    assert_eq!(targets.len(), 3);
-    assert_eq!(targets[0].name, "creepjs");
-    assert_eq!(targets[1].name, "pixelscan");
-    assert_eq!(targets[2].name, "browserleaks");
+    let names: Vec<_> = targets.iter().map(|t| t.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "creepjs",
+            "pixelscan",
+            "browserleaks",
+            "sannysoft",
+            "browserscan"
+        ]
+    );
 }
 
 #[test]
 fn builtin_targets_adds_botcheck() {
     let targets = builtin_targets(Some("https://example.com"));
-    assert_eq!(targets.len(), 4);
-    assert_eq!(targets[3].name, "botcheck");
-    assert_eq!(targets[3].url, "https://example.com");
+    assert_eq!(targets.len(), 6);
+    assert_eq!(targets[5].name, "botcheck");
+    assert_eq!(targets[5].url, "https://example.com");
 }

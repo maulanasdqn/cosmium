@@ -1,0 +1,73 @@
+name: detection report
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to test (e.g. v0.6.3)"
+        required: true
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+
+permissions:
+  contents: write
+
+jobs:
+  report:
+    name: detection sites on a host without a GPU
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.event.inputs.tag || github.event.workflow_run.head_branch }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: install packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git python3 xvfb xauth \
+            fonts-liberation libnss3 libglib2.0-0 libgtk-3-0 libgbm1 libasound2 libxss1 libxtst6 \
+            libdrm2 libxkbcommon0 libatk-bridge2.0-0 libcups2 libxcomposite1 libxdamage1 libxrandr2 \
+            libpango-1.0-0 libcairo2 libvulkan1
+          curl -fsSL -o /tmp/gh.tgz https://github.com/cli/cli/releases/download/v2.63.2/gh_2.63.2_linux_amd64.tar.gz
+          tar -xzf /tmp/gh.tgz -C /tmp && cp /tmp/gh_2.63.2_linux_amd64/bin/gh /usr/local/bin/gh
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: download the release
+        id: download
+        run: |
+          mkdir -p /opt/cosmium/cli /opt/cosmium/browser
+          if ! gh release download "$TAG" -p cosmium-browser-linux-x86_64.tar.gz -D /tmp; then
+            echo "The release $TAG has no browser tarball yet; upload it, then run this workflow by hand." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh release download "$TAG" -p cosmium-linux-x86_64.tar.gz -D /tmp
+          tar -xzf /tmp/cosmium-browser-linux-x86_64.tar.gz -C /opt/cosmium/browser
+          tar -xzf /tmp/cosmium-linux-x86_64.tar.gz -C /opt/cosmium/cli
+          echo "browser=$(find /opt/cosmium/browser -name chrome -type f | head -1)" >> "$GITHUB_OUTPUT"
+          echo "cli=$(find /opt/cosmium/cli -name cosmium -type f | head -1)" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: run the detection sites
+        if: steps.download.outputs.ready == 'true'
+        env:
+          COSMIUM_CLI: ${{ steps.download.outputs.cli }}
+          COSMIUM_PROFILES_DIR: ${{ github.workspace }}/profiles
+          HOST_LABEL: "GitHub runner, no GPU (SwiftShader), headful under Xvfb"
+          DETECTION_FLAGS: "--no-sandbox --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --ignore-gpu-blocklist"
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            ./scripts/detection-report.sh "${{ steps.download.outputs.browser }}" out
+          cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+          cp out/report.md "detection-report-linux-nogpu.md"
+          gh release upload "$TAG" detection-report-linux-nogpu.md --clobber
+      - uses: actions/upload-artifact@v4
+        if: steps.download.outputs.ready == 'true'
+        with:
+          name: detection-report-${{ env.TAG }}
+          path: out/

@@ -1,4 +1,5 @@
 pub mod targets;
+mod verdicts;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -24,6 +25,7 @@ pub struct ValidateStealthInput {
     pub targets: Vec<ValidationTarget>,
     pub headful: bool,
     pub geo_sync: bool,
+    pub extra_flags: Vec<String>,
 }
 
 pub struct ValidateStealthOutput {
@@ -57,6 +59,7 @@ impl ValidateStealth {
         if !input.headful {
             flags.push("--headless=new".into());
         }
+        flags.extend(input.extra_flags.iter().cloned());
         if !flags
             .iter()
             .any(|f| f.contains("cosmium-strip-automation-tells"))

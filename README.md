@@ -406,6 +406,24 @@ cosmium test fingerprint \
 
 The probes cover navigator values, client hints and their request header, WebGL, WebGPU, screen, time zone, audio, voices and media devices. Each expected value comes from the profile, so a failure names the patch that is broken.
 
+### Detection sites
+
+`cosmium test stealth` opens public detection sites with a profile and grades each one:
+
+| Site | Pass when |
+|---|---|
+| CreepJS | headless 0% and stealth 0% (warn at like-headless 50% or more) |
+| Pixelscan | "Your Browser Fingerprint is consistent" |
+| BrowserLeaks JavaScript | more than 5 properties read |
+| bot.sannysoft.com | no failed row and at least 20 passed rows |
+| BrowserScan bot detection | the result is "Normal" and every check is "Normal" |
+
+Add `--flag <switch>` (repeatable) for host switches, for example the SwiftShader switches on a host without a GPU, and `--bot-check-url <url>` for one more site.
+
+`scripts/detection-report.sh BROWSER OUT_DIR [PROFILE ...]` runs every profile (or the ones you name) and writes `OUT_DIR/report.md` plus the raw JSON for each profile. It reads `COSMIUM_CLI`, `DETECTION_FLAGS` (host switches) and `HOST_LABEL`. It runs headful when `DISPLAY` is set.
+
+The `detection report` workflow runs the script on a GitHub runner without a GPU, under Xvfb, after each release. It attaches `detection-report-linux-nogpu.md` to the release. When the browser tarball is uploaded after the release, run the workflow by hand with the tag.
+
 ### Profile → flags mapping
 
 `profile_to_flags()` maps a profile to the Chromium switches (tests in `apps/engine/src/domain/runtime/flags/`). Print the list for one profile:
