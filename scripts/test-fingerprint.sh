@@ -34,7 +34,7 @@ probes=(
   "webgl_renderer|UNMASKED_RENDERER_WEBGL matches profile|(()=>{const c=document.createElement('canvas').getContext('webgl');const e=c.getExtension('WEBGL_debug_renderer_info');return c.getParameter(e.UNMASKED_RENDERER_WEBGL);})()|^\${gpu.renderer}$"
   "webgl_no_swiftshader|WebGL renderer must NOT contain SwiftShader|(()=>{const c=document.createElement('canvas').getContext('webgl');const e=c.getExtension('WEBGL_debug_renderer_info');return c.getParameter(e.UNMASKED_RENDERER_WEBGL);})()|!SwiftShader"
   "media_devices|enumerateDevices returns >0 entries|(await navigator.mediaDevices.enumerateDevices()).length > 0 ? 'true' : 'false'|^true$"
-  "voices|speechSynthesis returns >0 voices|String(speechSynthesis.getVoices().length > 0)|^true$"
+  "voices|speechSynthesis returns >0 voices after voiceschanged|String((await new Promise(r => { const n = () => speechSynthesis.getVoices().length; if (n() > 0) { r(n()); return; } speechSynthesis.addEventListener('voiceschanged', () => r(n()), {once: true}); setTimeout(() => r(n()), 2500); })) > 0)|^true$"
   "timezone|Intl timezone matches profile|Intl.DateTimeFormat().resolvedOptions().timeZone|^\${locale.timezone}$"
   "screen_dpr|devicePixelRatio matches profile|String(window.devicePixelRatio)|^\${screen.device_pixel_ratio}$"
   "screen_w|screen.width matches profile|String(screen.width)|^\${screen.width}$"
