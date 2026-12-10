@@ -63,14 +63,7 @@
     "webgl_excluded_extensions": [
       "WEBGL_compressed_texture_astc"
     ],
-    "webgl_version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
-    "webgpu_adapter": {
-      "vendor": "amd",
-      "architecture": "gcn-4",
-      "device": "rx-580",
-      "subgroup_min_size": 64,
-      "subgroup_max_size": 64
-    }
+    "webgl_version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
   },
   "screen": {
     "width": 1920,
