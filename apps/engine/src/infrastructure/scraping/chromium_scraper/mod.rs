@@ -74,21 +74,25 @@ impl ChromiumScraper {
             .new_page("about:blank")
             .await
             .map_err(|e| ScrapeError::Connection(e.to_string()))?;
-        native::block_local_network(&page).await;
-        native::emulate_focus(&page).await;
+        self.prepare_page(&page).await;
+        Ok(page)
+    }
+
+    pub(crate) async fn prepare_page(&self, page: &Page) {
+        native::block_local_network(page).await;
+        native::emulate_focus(page).await;
         let Some(cfg) = &self.stealth_config else {
-            return Ok(page);
+            return;
         };
         let native = *self
             .native
-            .get_or_init(|| native::is_native_build(&page, cfg))
+            .get_or_init(|| native::is_native_build(page, cfg))
             .await;
         if native {
             let _ = page.execute(cfg.cdp_ua_override()).await;
         } else {
-            inject_js_fallback(&page, cfg).await;
+            inject_js_fallback(page, cfg).await;
         }
-        Ok(page)
     }
 
     pub(crate) async fn navigate_tolerant(page: &Page, url: &str, wait_ms: u64) {

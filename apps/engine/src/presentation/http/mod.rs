@@ -8,6 +8,7 @@ pub mod handlers_llm;
 pub mod handlers_profiles;
 pub mod handlers_results;
 pub mod handlers_scrape;
+pub mod handlers_sessions;
 pub mod handlers_tests;
 mod shutdown;
 pub mod summary;
@@ -22,7 +23,7 @@ use tower_http::cors::CorsLayer;
 
 use crate::domain::llm::LlmClient;
 use crate::domain::profile::ProfileRepository;
-use crate::infrastructure::scraping::BrowserPool;
+use crate::infrastructure::scraping::{BrowserPool, SessionStore};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -34,6 +35,7 @@ pub struct AppState {
     pub llm_model: String,
     pub results: Arc<crate::infrastructure::results::ResultStore>,
     pub browsers: Arc<BrowserPool>,
+    pub sessions: Arc<SessionStore>,
 }
 
 const RESULT_BODY_LIMIT: usize = 64 * 1024 * 1024;
@@ -77,6 +79,14 @@ pub fn router(state: AppState) -> Router {
             get(handlers_results::get).delete(handlers_results::delete),
         )
         .route("/v1/results/{id}/ai", put(handlers_results::set_ai))
+        .route(
+            "/v1/sessions",
+            get(handlers_sessions::list).post(handlers_sessions::open),
+        )
+        .route(
+            "/v1/sessions/{id}",
+            get(handlers_sessions::get).delete(handlers_sessions::close),
+        )
         .route("/v1/tests/fingerprint", post(handlers_tests::fingerprint))
         .route("/v1/tests/stealth", post(handlers_tests::stealth))
         .layer(auth_middleware);
@@ -99,6 +109,7 @@ async fn api_not_found() -> error::ApiError {
 
 pub async fn serve(state: AppState, port: u16) -> anyhow::Result<()> {
     let browsers = Arc::clone(&state.browsers);
+    let sessions = Arc::clone(&state.sessions);
     let app = router(state);
     let addr = std::net::SocketAddr::from(([0, 0, 0, 0], port));
     tracing::info!("listening on http://localhost:{port}");
@@ -108,6 +119,8 @@ pub async fn serve(state: AppState, port: u16) -> anyhow::Result<()> {
         .await;
     tracing::info!("closing pooled browsers");
     browsers.shutdown().await;
+    tracing::info!("closing browser sessions");
+    sessions.close_all().await;
     served?;
     Ok(())
 }
