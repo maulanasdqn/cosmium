@@ -66,6 +66,12 @@ pub(crate) fn webgpu_matches_webgl(p: &Profile) -> Vec<Diagnostic> {
             "without subgroup_min_size and subgroup_max_size the real GPU's subgroup sizes leak through adapter.info",
         )),
     }
+    if p.identity.client_hints.platform == "Linux" && adapter.vendor.eq_ignore_ascii_case("amd") {
+        out.push(Diagnostic::warn(
+            "gpu.webgpu_adapter",
+            "stable Chrome on Linux returns no WebGPU adapter for AMD GPUs; remove webgpu_adapter so requestAdapter() returns null",
+        ));
+    }
     for feature in &adapter.extra_features {
         out.push(Diagnostic::warn(
             "gpu.webgpu_adapter.extra_features",
@@ -129,6 +135,19 @@ mod tests {
         let diags = webgpu_matches_webgl(&p);
         assert_eq!(diags.len(), 1);
         assert!(diags.iter().any(|d| d.field == "gpu.webgpu_adapter.limits"));
+    }
+
+    #[test]
+    fn warns_on_amd_adapter_for_linux() {
+        let mut p = with_adapter("amd", Some(64), Some(64));
+        p.gpu.vendor = "Google Inc. (AMD)".to_owned();
+        p.identity.client_hints.platform = "Linux".to_owned();
+        let diags = webgpu_matches_webgl(&p);
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.field == "gpu.webgpu_adapter" && d.message.contains("Linux"))
+        );
     }
 
     #[test]
