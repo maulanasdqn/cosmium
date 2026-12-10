@@ -55,6 +55,8 @@ pub struct WebGpuAdapter {
     pub excluded_features: Vec<String>,
     #[serde(default)]
     pub extra_features: Vec<String>,
+    #[serde(default)]
+    pub canvas_format: Option<String>,
 }
 
 impl WebGpuAdapter {
@@ -87,6 +89,9 @@ impl WebGpuAdapter {
                 "--cosmium-webgpu-extra-features={}",
                 self.extra_features.join(",")
             ));
+        }
+        if let Some(format) = &self.canvas_format {
+            f.push(format!("--cosmium-webgpu-canvas-format={format}"));
         }
     }
 }

@@ -69,6 +69,7 @@
     "webgpu_adapter": {
       "vendor": "nvidia",
       "architecture": "ampere",
+      "canvas_format": "bgra8unorm",
       "device": "rtx-3060",
       "subgroup_min_size": 32,
       "subgroup_max_size": 32,

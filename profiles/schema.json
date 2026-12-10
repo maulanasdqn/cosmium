@@ -167,6 +167,11 @@
               "description": "GPUAdapter.features to show although the real adapter does not report them. Add a feature only if the adapter can run it. SwiftShader cannot run shader-f16, dual-source-blending, primitive-index, atomic-vec2u-min-max or the texture-formats tiers, and a shader that uses a shown feature it cannot run fails to compile, which a page can test (#38).",
               "items": { "type": "string" },
               "examples": [["shader-f16", "dual-source-blending"]]
+            },
+            "canvas_format": {
+              "type": "string",
+              "enum": ["bgra8unorm", "rgba8unorm"],
+              "description": "Value of navigator.gpu.getPreferredCanvasFormat(). Chrome on Windows and macOS returns bgra8unorm. Chrome on Linux and Android returns rgba8unorm. Without it, a Linux host shows rgba8unorm (#38)."
             }
           }
         }

@@ -69,6 +69,7 @@
     "webgpu_adapter": {
       "vendor": "intel",
       "architecture": "gen-9",
+      "canvas_format": "bgra8unorm",
       "device": "uhd-630",
       "subgroup_min_size": 16,
       "subgroup_max_size": 16,
