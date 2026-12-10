@@ -21,7 +21,7 @@ services:
       context: ..
       dockerfile: docker/Dockerfile.runtime.gpu
       args:
-        COSMIUM_TARBALL: dist/cosmium-${CHROMIUM_TAG:-135.0.7049.84}.tar.zst
+        COSMIUM_TARBALL: ${COSMIUM_TARBALL:-dist/cosmium-browser-linux-x86_64.tar.gz}
     image: cosmium:gpu
     deploy:
       resources:
@@ -42,7 +42,7 @@ services:
       context: ..
       dockerfile: docker/Dockerfile.runtime.cpu
       args:
-        COSMIUM_TARBALL: dist/cosmium-${CHROMIUM_TAG:-135.0.7049.84}.tar.zst
+        COSMIUM_TARBALL: ${COSMIUM_TARBALL:-dist/cosmium-browser-linux-x86_64.tar.gz}
     image: cosmium:cpu
     cap_add:
       - SYS_ADMIN

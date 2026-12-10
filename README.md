@@ -271,7 +271,7 @@ To rebase onto a newer Chromium tag: bump `VERSION`, run `./scripts/reset.sh`, t
 
 ## Runtime
 
-The runtime Dockerfiles still extract a zstd archive, but the pipeline now makes `.tar.gz` archives. Until [#36](https://github.com/maulanasdqn/cosmium/issues/36) is fixed, the `docker build` step below fails.
+The runtime images take the `.tar.gz` archive from `scripts/05-package.sh` or from a release.
 
 ```bash
 # Build the runtime image consuming the tarball

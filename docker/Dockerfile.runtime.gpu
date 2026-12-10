@@ -60,7 +60,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tzdata \
     wget \
     xdg-utils \
-    zstd \
  && locale-gen en_US.UTF-8 \
  && rm -rf /var/lib/apt/lists/* \
  && fc-cache -f
@@ -79,10 +78,10 @@ RUN groupadd -g ${GID} cosmium && \
     useradd -m -u ${UID} -g ${GID} -s /bin/bash cosmium
 
 ARG COSMIUM_TARBALL
-COPY ${COSMIUM_TARBALL} /tmp/cosmium.tar.zst
+COPY ${COSMIUM_TARBALL} /tmp/cosmium.tar.gz
 RUN mkdir -p /opt/cosmium && \
-    tar --use-compress-program=zstd -xf /tmp/cosmium.tar.zst -C /opt/cosmium --strip-components=1 && \
-    rm /tmp/cosmium.tar.zst && \
+    tar -xzf /tmp/cosmium.tar.gz -C /opt/cosmium --strip-components=1 && \
+    rm /tmp/cosmium.tar.gz && \
     chown -R cosmium:cosmium /opt/cosmium
 
 RUN chmod 4755 /opt/cosmium/chrome_sandbox 2>/dev/null || true
