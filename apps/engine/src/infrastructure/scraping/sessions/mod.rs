@@ -1,3 +1,4 @@
+mod control;
 mod live;
 
 use std::collections::HashMap;
@@ -8,7 +9,9 @@ use thiserror::Error;
 use tokio::sync::Mutex;
 
 use crate::domain::scraping::SessionInfo;
+use crate::infrastructure::scraping::ChromiumScraper;
 
+pub use control::{NavigationResult, SessionControl};
 pub use live::LiveSession;
 
 const REAP_INTERVAL: Duration = Duration::from_secs(15);
@@ -89,6 +92,14 @@ impl SessionStore {
             .collect();
         out.sort_by_key(|s| s.created_at);
         out
+    }
+
+    pub async fn scraper(&self, id: &str) -> Option<Arc<ChromiumScraper>> {
+        self.live
+            .lock()
+            .await
+            .get(id)
+            .map(LiveSession::shared_scraper)
     }
 
     pub async fn find(&self, id: &str) -> Option<SessionInfo> {

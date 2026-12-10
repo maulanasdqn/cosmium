@@ -159,6 +159,7 @@ cosmium profile validate <name|path> \         # also check the proxy exit IP ag
 cosmium profile show <name|path>               # parsed JSON dump
 cosmium profile flags <name|path>              # Chromium switches for the profile, one per line
 cosmium profile list                           # enumerate profiles in COSMIUM_PROFILES_DIR
+cosmium mcp [--binary PATH]                    # MCP server on stdio for AI agents
 cosmium profile generate --persona "..." \     # LLM: persona → coherent profile
                          --name <slug> \
                          (--save | --output PATH)
@@ -241,6 +242,38 @@ page = browser.contexts[0].new_page()
 - `cdp_url` is on `127.0.0.1` of the server host. In Docker, run your client in the same container or network namespace.
 - Each session has its own data dir, so two sessions with the same profile do not share cookies.
 - `COSMIUM_MAX_SESSIONS` (default 4) limits open sessions; one more gives `429`. A session closes `COSMIUM_SESSION_TTL_SECS` (default 1800) after it opens, and all sessions close when the server stops.
+
+### MCP server for AI agents
+
+`cosmium mcp` is an MCP server on stdio. An AI agent (Claude Code, Claude Desktop, Cursor, Codex) can use it to open stealth browsers and drive them.
+
+```json
+{
+  "mcpServers": {
+    "cosmium": {
+      "command": "cosmium",
+      "args": ["mcp"],
+      "env": { "COSMIUM_BINARY": "/opt/cosmium/chrome", "COSMIUM_PROFILES_DIR": "/opt/cosmium/profiles" }
+    }
+  }
+}
+```
+
+With Claude Code: `claude mcp add cosmium -- cosmium mcp`.
+
+| Tool | Purpose |
+|---|---|
+| `list_profiles` | list the profiles |
+| `open_browser` | start a browser with a profile and an optional proxy; returns a session id |
+| `list_browsers`, `close_browser` | list or close sessions |
+| `navigate` | open a URL; returns the final URL and the title |
+| `get_text` | the visible text of the page |
+| `screenshot` | a JPEG of the viewport |
+| `click` | move the mouse along a human-like path to a CSS selector and click |
+| `type_text` | click an input, then type with human-like key timing |
+| `evaluate` | run a JavaScript expression and return its JSON value |
+
+The server logs to stderr. It uses the same session limits as `cosmium serve` (`--max-sessions`, default 4, and `--session-ttl-secs`, default 3600), and it closes all browsers when the client closes stdin.
 
 ### LLM-assisted profile authoring (OpenRouter)
 
