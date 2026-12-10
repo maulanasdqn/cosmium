@@ -1,4 +1,5 @@
 pub mod build;
+pub mod check_proxy;
 pub mod format_scrape;
 pub mod generate_profile;
 pub mod list_profiles;

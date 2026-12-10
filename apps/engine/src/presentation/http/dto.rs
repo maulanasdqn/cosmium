@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::domain::scraping::ProxyGuard;
 use crate::domain::scraping::workflow::WorkflowStep;
 
 #[derive(Debug, Deserialize)]
@@ -33,6 +34,8 @@ pub struct ScrapeRequest {
     pub retries: u32,
     #[serde(default)]
     pub geo_sync: bool,
+    #[serde(default)]
+    pub proxy_guard: ProxyGuard,
 }
 
 #[derive(Debug, Serialize)]

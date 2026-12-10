@@ -59,6 +59,7 @@ pub async fn scrape(
         headful: req.headful,
         wait_for_api: req.wait_for_api.clone(),
         geo_sync: req.geo_sync,
+        proxy_guard: req.proxy_guard,
     };
     let uc = ScrapePage::new(Arc::clone(&state.profile_repo), Arc::clone(&state.browsers));
     let (r, attempts) = uc
