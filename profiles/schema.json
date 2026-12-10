@@ -164,7 +164,7 @@
             },
             "extra_features": {
               "type": "array",
-              "description": "GPUAdapter.features that the real GPU has but the software adapter lacks. The page sees them in adapter.features and device.features, but a shader that uses one fails.",
+              "description": "GPUAdapter.features to show although the real adapter does not report them. Add a feature only if the adapter can run it. SwiftShader cannot run shader-f16, dual-source-blending, primitive-index, atomic-vec2u-min-max or the texture-formats tiers, and a shader that uses a shown feature it cannot run fails to compile, which a page can test (#38).",
               "items": { "type": "string" },
               "examples": [["shader-f16", "dual-source-blending"]]
             }
