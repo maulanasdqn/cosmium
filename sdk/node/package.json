@@ -1,0 +1,20 @@
+{
+  "name": "cosmium",
+  "version": "0.6.2",
+  "description": "Node client for the Cosmium stealth browser server",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": ["src"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/client.test.js" },
+  "peerDependencies": { "playwright-core": ">=1.40" },
+  "peerDependenciesMeta": { "playwright-core": { "optional": true } },
+  "repository": { "type": "git", "url": "git+https://github.com/maulanasdqn/cosmium.git", "directory": "sdk/node" }
+}
