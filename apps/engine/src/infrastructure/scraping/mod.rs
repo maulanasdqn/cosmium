@@ -27,5 +27,5 @@ pub use intercept::NetworkInterceptor;
 pub use pool::{BrowserPool, PoolLimits};
 pub use proxy::ProxyForwarder;
 pub use proxy_pool::ProxyPool;
-pub use sessions::{LiveSession, SessionError, SessionLimits, SessionStore};
+pub use sessions::{LiveSession, SessionControl, SessionError, SessionLimits, SessionStore};
 pub use stealth::StealthConfig;

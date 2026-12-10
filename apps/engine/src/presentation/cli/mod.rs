@@ -12,6 +12,7 @@ use crate::infrastructure::llm::openrouter::OpenRouterConfig;
 use crate::infrastructure::profile::FsJsonProfileRepository;
 use crate::infrastructure::runtime::TokioProcessRuntime;
 use commands::build::BuildCmd;
+use commands::mcp::McpArgs;
 use commands::profile::ProfileCmd;
 use commands::run::RunCmd;
 use commands::scrape::ScrapeCmd;
@@ -34,6 +35,7 @@ pub enum Command {
     #[command(subcommand)]
     Scrape(ScrapeCmd),
     Serve(ServeArgs),
+    Mcp(McpArgs),
     Build(BuildCmd),
     #[command(subcommand)]
     Test(TestCmd),
@@ -64,6 +66,7 @@ pub async fn run() -> Result<()> {
         Command::Run(cmd) => commands::run::execute(cmd, &state).await,
         Command::Scrape(cmd) => commands::scrape::execute(cmd, &state).await,
         Command::Serve(args) => commands::serve::execute(args, &state).await,
+        Command::Mcp(args) => commands::mcp::execute(args, &state).await,
         Command::Build(cmd) => commands::build::execute(cmd).await,
         Command::Test(cmd) => commands::test::execute(cmd, &state).await,
     }

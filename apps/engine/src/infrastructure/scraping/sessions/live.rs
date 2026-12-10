@@ -41,8 +41,8 @@ impl LiveSession {
         }
     }
 
-    pub fn scraper(&self) -> &ChromiumScraper {
-        &self.scraper
+    pub fn shared_scraper(&self) -> Arc<ChromiumScraper> {
+        Arc::clone(&self.scraper)
     }
 
     pub async fn close(self) {
