@@ -29,6 +29,9 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | intercept | A network request filter that blocks tracking and telemetry domains. |
 | warmup | A pre-navigation step that loads a site's home page to build cookies. |
 | fontconfig | An XML configuration that maps profile font names to installed system fonts. |
+| exit | The public IP address, country and timezone where proxied traffic leaves the proxy. |
+| mismatch | A difference between the profile and the exit that a site can detect. |
+| guard | The proxy settings that decide if a launch continues after the exit check. |
 
 ## Technical verbs
 
