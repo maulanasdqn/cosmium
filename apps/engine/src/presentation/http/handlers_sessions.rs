@@ -7,13 +7,14 @@ use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 
 use crate::application::use_cases::open_session::{OpenSession, OpenSessionInput};
+use crate::domain::profile::ProfileError;
 use crate::domain::scraping::request::ProxyConfig;
 use crate::domain::scraping::{ProxyGuard, SessionInfo};
 use crate::infrastructure::scraping::SessionError;
 
 use super::AppState;
 use super::dto_platform::DeletedResponse;
-use super::error::{ApiResult, api_error, internal_chain};
+use super::error::{ApiResult, api_error, internal_chain, profile_load_failed};
 
 #[derive(Debug, Deserialize)]
 pub struct OpenSessionRequest {
@@ -48,6 +49,8 @@ pub async fn open(
     let info = uc.execute(input).await.map_err(|e| {
         if e.downcast_ref::<SessionError>().is_some() {
             api_error(StatusCode::TOO_MANY_REQUESTS, e.to_string())
+        } else if let Some(pe) = e.downcast_ref::<ProfileError>() {
+            profile_load_failed(&req.profile, pe)
         } else {
             internal_chain(&e)
         }
