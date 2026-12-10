@@ -17,6 +17,9 @@ pub enum ProfileCmd {
     Show {
         target: PathBuf,
     },
+    Flags {
+        target: PathBuf,
+    },
     List,
     Generate {
         #[arg(long)]
@@ -50,6 +53,7 @@ pub async fn execute(cmd: ProfileCmd, state: &CliState) -> Result<()> {
     match cmd {
         ProfileCmd::Validate { target, strict } => ops::validate(target, strict, state).await,
         ProfileCmd::Show { target } => ops::show(target, state).await,
+        ProfileCmd::Flags { target } => ops::show_flags(target, state).await,
         ProfileCmd::List => ops::list(state).await,
         ProfileCmd::Generate {
             persona,
