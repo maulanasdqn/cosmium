@@ -71,7 +71,7 @@
       "architecture": "gen-9",
       "device": "uhd-630",
       "subgroup_min_size": 16,
-      "subgroup_max_size": 32,
+      "subgroup_max_size": 16,
       "limits": {
         "maxTextureDimension1D": 16384,
         "maxTextureDimension2D": 16384,
@@ -110,7 +110,7 @@
         "maxStorageTexturesInVertexStage": 8,
         "maxImmediateSize": 64
       },
-      "excluded_features": ["texture-compression-astc", "texture-compression-astc-sliced-3d", "texture-compression-etc2"]
+      "excluded_features": ["texture-compression-astc", "texture-compression-astc-sliced-3d", "texture-compression-etc2", "subgroups", "subgroup-size-control"]
     }
   },
   "screen": {
