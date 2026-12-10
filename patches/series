@@ -36,3 +36,5 @@
 0036-mask-media-devices-to-profile.patch
 0037-spoof-ua-platform-in-client-hint-headers.patch
 0038-expose-webgpu-adapter-on-software-gpu.patch
+0039-allow-webgpu-canvas-on-swiftshader-gl.patch
+0040-spoof-webgpu-preferred-canvas-format.patch

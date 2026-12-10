@@ -1,0 +1,59 @@
+# cosmium patch: 0040-spoof-webgpu-preferred-canvas-format
+# Authored: 2026-12-10
+# Chromium base: 158.0.8127.37
+#
+# Describe the detection vector this patch fixes:
+# - target file(s): third_party/blink/renderer/modules/webgpu/gpu.cc,
+#                   content/browser/renderer_host/render_process_host_impl.cc
+# - what changed: navigator.gpu.getPreferredCanvasFormat() returns
+#                 rgba8unorm on Linux and Android but bgra8unorm on Windows
+#                 and macOS, so a Windows or macOS profile on a Linux host
+#                 showed the Linux value. With --cosmium-webgpu-canvas-format
+#                 set to bgra8unorm or rgba8unorm, the call returns that value.
+#                 The internal swap-chain format does not change.
+# - profile fields read: gpu.webgpu_adapter.canvas_format
+# - test: webgpu_canvas_format in scripts/test-fingerprint.sh
+#
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index 20f0104879..b31454139c 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -3919,6 +3919,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
+       "cosmium-webgpu-limits",
+       "cosmium-webgpu-exclude-features",
+       "cosmium-webgpu-extra-features",
++      "cosmium-webgpu-canvas-format",
+       "cosmium-fonts",
+       "cosmium-media-devices",
+       "cosmium-audio-base-latency",
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu.cc b/third_party/blink/renderer/modules/webgpu/gpu.cc
+index 74daeb175a..7a2644f11e 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu.cc
+@@ -4,8 +4,10 @@
+ 
+ #include "third_party/blink/renderer/modules/webgpu/gpu.h"
+ 
++#include <string>
+ #include <utility>
+ 
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/notreached.h"
+@@ -397,6 +399,15 @@ ScriptPromise<IDLNullable<GPUAdapter>> GPU::requestAdapter(
+ }
+ 
+ V8GPUTextureFormat GPU::getPreferredCanvasFormat() {
++  const std::string cosmium_format =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "cosmium-webgpu-canvas-format");
++  if (cosmium_format == "bgra8unorm") {
++    return FromDawnEnum(wgpu::TextureFormat::BGRA8Unorm);
++  }
++  if (cosmium_format == "rgba8unorm") {
++    return FromDawnEnum(wgpu::TextureFormat::RGBA8Unorm);
++  }
+   return FromDawnEnum(GetPreferredCanvasFormat());
+ }
+ 
