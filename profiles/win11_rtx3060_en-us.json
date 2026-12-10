@@ -110,8 +110,7 @@
         "maxStorageTexturesInVertexStage": 8,
         "maxImmediateSize": 64
       },
-      "excluded_features": ["texture-compression-astc", "texture-compression-astc-sliced-3d", "texture-compression-etc2"],
-      "extra_features": ["shader-f16", "dual-source-blending", "primitive-index", "atomic-vec2u-min-max", "texture-formats-tier1", "texture-formats-tier2"]
+      "excluded_features": ["texture-compression-astc", "texture-compression-astc-sliced-3d", "texture-compression-etc2"]
     }
   },
   "screen": {

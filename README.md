@@ -383,6 +383,7 @@ let flags = profile_to_flags(&profile);
 - **Datacenter ASN detection.** Anti-bot vendors score IP type (datacenter vs residential vs mobile) at the network layer. No browser patch fixes this — run cosmium behind a residential or mobile proxy.
 - **Behavioral analysis.** Mouse curves, scroll rhythm, dwell time, click entropy. These belong in your automation layer, not in the browser binary.
 - **Captcha solving.** Out of scope. Plug a captcha solver into your own automation layer.
+- **GPU speed on a host without a GPU.** On such a host, the WebGPU adapter is SwiftShader, which runs on the CPU. The adapter info, the limits and the features follow the profile, but a compute pass is about 1000 times slower than on a discrete GPU, and a page can time it. A render to a WebGPU canvas also fails on SwiftShader ([#38](https://github.com/maulanasdqn/cosmium/issues/38)). If a target site uses WebGPU, run Cosmium on a host with a GPU.
 
 ---
 

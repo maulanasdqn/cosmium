@@ -66,6 +66,14 @@ pub(crate) fn webgpu_matches_webgl(p: &Profile) -> Vec<Diagnostic> {
             "without subgroup_min_size and subgroup_max_size the real GPU's subgroup sizes leak through adapter.info",
         )),
     }
+    for feature in &adapter.extra_features {
+        out.push(Diagnostic::warn(
+            "gpu.webgpu_adapter.extra_features",
+            format!(
+                "extra feature '{feature}' is shown but must also run; on a software adapter a shader that uses it fails to compile"
+            ),
+        ));
+    }
     for name in adapter.limits.keys() {
         if !KNOWN_LIMITS.contains(&name.as_str()) {
             out.push(Diagnostic::err(
@@ -121,6 +129,20 @@ mod tests {
         let diags = webgpu_matches_webgl(&p);
         assert_eq!(diags.len(), 1);
         assert!(diags.iter().any(|d| d.field == "gpu.webgpu_adapter.limits"));
+    }
+
+    #[test]
+    fn warns_on_each_extra_feature() {
+        let mut p = with_adapter("nvidia", Some(32), Some(32));
+        if let Some(a) = p.gpu.webgpu_adapter.as_mut() {
+            a.extra_features = vec!["shader-f16".to_owned()];
+        }
+        let diags = webgpu_matches_webgl(&p);
+        assert!(
+            diags
+                .iter()
+                .any(|d| d.field == "gpu.webgpu_adapter.extra_features")
+        );
     }
 
     #[test]
