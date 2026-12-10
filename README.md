@@ -23,7 +23,7 @@ The Rust workspace follows a clean-architecture layout (domain → application �
 cosmium/
 ├── Cargo.toml                       workspace
 ├── rust-toolchain.toml              1.85 / edition 2024
-├── VERSION                          pinned Chromium tag (135.0.7049.84)
+├── VERSION                          pinned Chromium tag (158.0.8127.37)
 │
 ├── .config/                         env + logger bootstrap shared by all binaries
 │   └── src/{env.rs, logger.rs, lib.rs}
@@ -54,26 +54,20 @@ cosmium/
 │           │   └── llm/             OpenRouterClient
 │           └── presentation/cli/    clap parser + command handlers
 │
-├── patches/                         Chromium C++ patches (apply via scripts/03-apply-patches.sh)
-│   ├── series                       8 patches in order
-│   ├── 0001-strip-navigator-webdriver.patch
-│   ├── 0002-spoof-webgl-vendor-renderer.patch
-│   ├── 0003-spoof-client-hints-platform.patch
-│   ├── 0004-spoof-navigator-platform.patch
-│   ├── 0005-spoof-navigator-languages.patch
-│   ├── 0006-spoof-hardware-concurrency.patch
-│   ├── 0007-spoof-device-memory.patch
-│   ├── 0008-spoof-screen-color-depth.patch
-│   └── design/                      design docs for deferred patches
+├── patches/                         Chromium C++ patches, applied in `series` order
+│   ├── series                       38 patches (0001–0038)
+│   ├── 0001-strip-navigator-webdriver.patch … 0038-expose-webgpu-adapter-on-software-gpu.patch
+│   └── design/                      early design notes
 │
 ├── profiles/                        coherent fingerprint specifications (JSON)
 │   ├── schema.json                  authoritative profile shape
-│   ├── win11_rtx3060_en-us.json
-│   └── macos_m2_en-us.json
+│   ├── win11_rtx3060_en-us.json, win11_rtx4070_ja-jp.json, win11_gtx1660_en-gb.json,
+│   ├── win11_rx6700_de-de.json, win10_intel_uhd_en-us.json,
+│   └── macos_m2_en-us.json, macos_m3_pro_en-us.json, linux_rx580_en-us.json
 │
-├── scripts/                         build orchestration (numbered 00-05)
-│   ├── 00-prereqs.sh, 01-fetch.sh, 02-checkout.sh,
-│   ├── 03-apply-patches.sh, 04-build.sh, 05-package.sh,
+├── scripts/                         build orchestration
+│   ├── build-linux.sh, build-mac.sh, build-windows.sh   tarball build in one script
+│   ├── 00-prereqs.sh … 05-package.sh                   numbered pipeline
 │   ├── reset.sh, make-patch.sh, test-fingerprint.sh, _lib.sh
 │
 └── docker/
@@ -88,26 +82,52 @@ cosmium/
 
 ## Patches
 
-Eight patches landed against `135.0.7049.84`, authored against real source fetched via gitiles (not speculation).
+38 patches against Chromium `158.0.8127.37` (see `VERSION` and `patches/series`). Each patch header names the target files, the switches it reads, and the probe that tests it.
 
-| # | Switch | Vector closed |
+| # | Switch | Surface |
 |---|---|---|
-| 0001 | _(unconditional)_ | `navigator.webdriver === false` always |
-| 0002 | `--cosmium-webgl-vendor`, `--cosmium-webgl-renderer` | `UNMASKED_VENDOR_WEBGL` / `UNMASKED_RENDERER_WEBGL` — eliminates SwiftShader giveaway |
-| 0003 | `--cosmium-ua-platform` | `navigator.userAgentData.platform` (JS-side Client Hints) |
-| 0004 | `--cosmium-platform` | `navigator.platform` (Win32 / MacIntel / Linux x86_64) |
-| 0005 | `--cosmium-languages` | `navigator.languages` array |
-| 0006 | `--cosmium-hardware-concurrency` | `navigator.hardwareConcurrency` (cgroup leak fix) |
+| 0001 | _(always on)_ | `navigator.webdriver` is `false` |
+| 0002 | `--cosmium-webgl-vendor`, `--cosmium-webgl-renderer` | `UNMASKED_VENDOR_WEBGL` / `UNMASKED_RENDERER_WEBGL`; hides SwiftShader |
+| 0003 | `--cosmium-ua-platform` | `navigator.userAgentData.platform` |
+| 0004 | `--cosmium-platform` | `navigator.platform` |
+| 0005 | `--cosmium-languages` | `navigator.languages` |
+| 0006 | `--cosmium-hardware-concurrency` | `navigator.hardwareConcurrency` |
 | 0007 | `--cosmium-device-memory` | `navigator.deviceMemory` |
 | 0008 | `--cosmium-color-depth` | `screen.colorDepth` / `pixelDepth` |
+| 0009 | `--cosmium-max-touch-points` | `navigator.maxTouchPoints` |
+| 0010 | `--cosmium-audio-base-latency`, `--cosmium-audio-output-latency` | `AudioContext.baseLatency` / `outputLatency` |
+| 0011 | _(always on)_ | `Sec-CH-UA` brand list with the Google Chrome brand |
+| 0012 | _(always on)_ | PDF plugin names with Chrome branding |
+| 0013 | _(always on)_ | No `AutomationControlled` Blink feature under automation |
+| 0014 | _(always on)_ | No automation infobars |
+| 0015 | _(always on)_ | WebRTC IP handling defaults to `default_public_interface_only` |
+| 0016 | `--cosmium-timezone` | Default time zone for `Intl` and `Date` |
+| 0017 | _(always on)_ | No `HeadlessChrome` in the User-Agent |
+| 0018 | _(always on)_ | Fewer CDP detection signals |
+| 0019 | `--cosmium-canvas-seed` | Deterministic canvas readback noise |
+| 0020 | `--cosmium-canvas-seed` | Deterministic `AudioBuffer` noise |
+| 0021 | `--cosmium-chrome-version` | Chrome version in the User-Agent and the client hints |
+| 0022 | `--cosmium-battery-*` | Battery Status API |
+| 0023 | _(infrastructure)_ | Forwards the `--cosmium-*` switches to the renderer process |
+| 0024 | `--cosmium-platform` | `navigator.platform` above the UA-reduction branches |
+| 0025 | `--cosmium-ua-platform` | `userAgentData` platform at the source, so `getHighEntropyValues()` agrees |
+| 0026 | _(build fix)_ | Allows unsafe buffers in the noise patches |
+| 0027 | `--cosmium-timezone` | Keeps the time zone after a monitor update |
+| 0028 | `--cosmium-screen-*`, `--cosmium-avail-*` | `screen.width/height/availWidth/availHeight/availLeft/availTop` |
+| 0029 | `--cosmium-audio-sample-rate`, `--cosmium-audio-max-channels` | `AudioContext.sampleRate`, `destination.maxChannelCount` |
+| 0030 | `--cosmium-pointer` | `pointer` / `hover` media queries |
+| 0031 | `--cosmium-voices` | `speechSynthesis.getVoices()` |
+| 0032 | `--cosmium-webgl-limits`, `--cosmium-webgl-exclude-extensions` | WebGL limits and extension list |
+| 0033 | `--cosmium-tls-*` | TLS ClientHello: ciphers, curves, sigalgs, ALPN, versions, GREASE |
+| 0034 | `--cosmium-webgpu-vendor`, `-architecture`, `-subgroup-sizes` | `GPUAdapter.info` |
+| 0035 | `--cosmium-fonts` | Installed font list |
+| 0036 | `--cosmium-media-devices` | `enumerateDevices()` without media permission |
+| 0037 | `--cosmium-ua-platform`, `--cosmium-ua-platform-version`, `--cosmium-ua-arch`, `--cosmium-ua-bitness` | `Sec-CH-UA-Platform` header and the high-entropy client hints |
+| 0038 | `--cosmium-webgpu-limits`, `-exclude-features`, `-extra-features` | WebGPU adapter on a host without a GPU, with the profile limits and features |
 
-Deferred (design docs in `patches/design/`):
-- `0009-spoof-mediadevices-enumerate` — empty `enumerateDevices()` is the strongest container tell. Patch is more complex (Mojo IPC + GC objects); needs verification on the real tree before authoring.
-- HTTP-level `Sec-CH-UA-Platform` header (separate code path from JS-side patch 0003).
-- WebRTC host-candidate filter for Docker bridge IPs.
-- Canvas / audio fingerprint per-profile noise.
+The engine sends every switch from the profile. Run `cosmium profile flags <profile>` to see the exact list, or read `apps/engine/src/domain/runtime/flags/switches.rs`.
 
-The Rust runtime emits these switches automatically — see `apps/engine/src/domain/runtime/flags.rs`.
+Open work is tracked in the [GitHub issues](https://github.com/maulanasdqn/cosmium/issues).
 
 ---
 
@@ -135,6 +155,7 @@ Schema: [`profiles/schema.json`](profiles/schema.json). Examples: `profiles/win1
 ```
 cosmium profile validate <name|path>           # schema + coherence check
 cosmium profile show <name|path>               # parsed JSON dump
+cosmium profile flags <name|path>              # Chromium switches for the profile, one per line
 cosmium profile list                           # enumerate profiles in COSMIUM_PROFILES_DIR
 cosmium profile generate --persona "..." \     # LLM: persona → coherent profile
                          --name <slug> \
@@ -193,7 +214,34 @@ How it stays trustworthy:
 
 ---
 
+## Prebuilt browser
+
+Each release attaches the patched browser for Linux x86_64 as `cosmium-browser-linux-x86_64.tar.gz`, with a `.sha256` file. The prerelease `chromium-<tag>` keeps the newest build for that Chromium tag.
+
+```bash
+curl -LO https://github.com/maulanasdqn/cosmium/releases/latest/download/cosmium-browser-linux-x86_64.tar.gz
+tar xzf cosmium-browser-linux-x86_64.tar.gz
+./cosmium-158.0.8127.37/chrome --version
+```
+
+The archive has `cosmium.json` with the applied patch list. `patches_not_applied` must be empty.
+
+---
+
 ## Build pipeline
+
+### One script (tarball)
+
+`scripts/build-linux.sh` fetches the `chromium-browser-official` tarball, runs the gclient hooks, applies the patches, and builds `chrome`. `scripts/05-package.sh` then makes the archives in `dist/`.
+
+```bash
+./scripts/build-linux.sh --jobs 32
+./scripts/05-package.sh
+```
+
+A slim image needs the build tools and the runtime libraries that host tools such as `v8_context_snapshot_generator` load. If a library is missing, `build-linux.sh` stops before the compile and prints the `apt-get install` command. A full build on a 32-vCPU cloud machine takes about 1.5–2.5 hours with `symbol_level = 0`.
+
+### Docker pipeline
 
 Prerequisites: Linux build host (Docker on Windows works via WSL2 backend), 100GB+ disk, 16GB+ RAM, ~6h on a fast machine.
 
@@ -213,7 +261,7 @@ docker compose -f docker/docker-compose.yml run --rm build \
 # the Rust subcommand orchestrates the same git/gclient/gn/autoninja invocations.
 ```
 
-Output: `dist/cosmium-<tag>.tar.zst` containing the `chrome` binary + ICU + locales + ANGLE.
+Output: `dist/cosmium-<tag>-linux-x86_64.tar.gz` and the alias `dist/cosmium-browser-linux-x86_64.tar.gz`, each with a `.sha256` file. The archive holds the `chrome` binary, ICU, locales, ANGLE, SwiftShader, the license notices and `cosmium.json`.
 
 The compose file persists the Chromium source tree, build outputs, and depot_tools in named Docker volumes — losing them costs ~30min refetch + several hours rebuild.
 
@@ -223,10 +271,12 @@ To rebase onto a newer Chromium tag: bump `VERSION`, run `./scripts/reset.sh`, t
 
 ## Runtime
 
+The runtime Dockerfiles still extract a zstd archive, but the pipeline now makes `.tar.gz` archives. Until [#36](https://github.com/maulanasdqn/cosmium/issues/36) is fixed, the `docker build` step below fails.
+
 ```bash
 # Build the runtime image consuming the tarball
 docker build -f docker/Dockerfile.runtime.gpu \
-  --build-arg COSMIUM_TARBALL=dist/cosmium-135.0.7049.84.tar.zst \
+  --build-arg COSMIUM_TARBALL=dist/cosmium-browser-linux-x86_64.tar.gz \
   -t cosmium:gpu .
 
 # Launch via the cosmium CLI
@@ -242,42 +292,45 @@ docker run --rm --gpus all --cap-add SYS_ADMIN \
 
 ### Fingerprint testing
 
+Two tests check a built binary against a profile:
+
 ```bash
-# After a build, verify the binary matches the profile
+# Through the engine, with CDP and the stealth script
 cosmium test fingerprint \
   --profile win11_rtx3060_en-us \
   --binary out/cosmium/chrome
+
+# The raw binary with the profile switches only (no CDP, no stealth script)
+./scripts/test-fingerprint.sh out/cosmium/chrome profiles/win11_rtx3060_en-us.json
 ```
 
-Probes that ship out of the box: `webdriver`, `platform`, `language`, `languages`,
-`hardware_concurrency`, `device_memory`, `color_depth`, `ua_data_platform`,
-`webgl_vendor`, `webgl_renderer`, `no_swiftshader`, `timezone`. Each probe's expected
-value is derived from the loaded profile, so the report tells you exactly which
-patches landed correctly and which are still broken.
+`test-fingerprint.sh` gets the switches from `cosmium profile flags`, so it launches the binary with the same switches as the engine. It uses the `cosmium` CLI on `PATH`, then `cargo run`, or the command in `COSMIUM_CLI`. The probe page is served from a local HTTP server, so the script can also check request headers such as `Sec-CH-UA-Platform`. Set `PROBE_TIMEOUT_S` (default 60) on a slow host.
+
+The probes cover navigator values, client hints and their request header, WebGL, WebGPU, screen, time zone, audio, voices and media devices. Each expected value comes from the profile, so a failure names the patch that is broken.
 
 ### Profile → flags mapping
 
-The `cosmium run` subcommand maps a profile to a flag list (verified by `domain/runtime/flags.rs::tests`):
+`profile_to_flags()` maps a profile to the Chromium switches (tests in `apps/engine/src/domain/runtime/flags/`). Print the list for one profile:
+
+```bash
+cosmium profile flags win11_rtx3060_en-us
+```
+
+An excerpt:
 
 ```
---user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36
+--user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36
 --lang=en-US
---accept-lang=en-US,en;q=0.9
+--accept-lang=en-US,en
 --cosmium-platform=Win32
 --cosmium-ua-platform=Windows
---cosmium-languages=en-US,en
+--cosmium-ua-platform-version=15.0.0
 --cosmium-hardware-concurrency=12
---cosmium-device-memory=8
---cosmium-color-depth=24
 --cosmium-webgl-vendor=Google Inc. (NVIDIA)
---cosmium-webgl-renderer=ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 ...)
---window-size=1920,1080
---force-device-scale-factor=1
---force-webrtc-ip-handling-policy=default_public_interface_only
+--cosmium-webgpu-vendor=nvidia
+--cosmium-timezone=America/Chicago
+--cosmium-chrome-version=158.0.8127.37
 --disable-blink-features=AutomationControlled
---disable-features=Translate,InterestFeedContentSuggestions
---no-default-browser-check
---no-first-run
 ```
 
 ---
@@ -308,7 +361,7 @@ The engine crate exposes a clean port-and-adapter API. Add it as a path or git d
 
 ```toml
 [dependencies]
-cosmium-engine = { git = "https://github.com/<your-org>/cosmium", package = "engine" }
+cosmium-engine = { git = "https://github.com/maulanasdqn/cosmium", package = "cosmium-engine" }
 ```
 
 Then map a profile to launch flags from your own code:
@@ -335,11 +388,10 @@ let flags = profile_to_flags(&profile);
 
 ## Status
 
-Bootstrapping — Rust workspace is functional and tested; patches are authored against real Chromium source but not yet compile-tested against a fetched tree. Next milestone: trigger the long Docker build and verify `03-apply-patches.sh` applies the series cleanly. After that: tackle the deferred mediaDevices patch and the HTTP-level Client Hints patch.
-
-Tests: `cargo test --workspace` (7 passing — coherence rules + flag mapper).
-Build: `cargo build` (clean).
-Code style: zero comments, max 200 LOC per file.
+- The 38 patches apply to Chromium `158.0.8127.37` and compile. Release v0.6.2 ships the Linux x86_64 browser.
+- `scripts/test-fingerprint.sh` passes on the v0.6.2 browser with the `win11_rtx3060_en-us` profile on a host without a GPU.
+- `cargo test --workspace` passes, and `cargo clippy --workspace --all-targets -- -D warnings` is clean.
+- Code style: no comments, max 200 lines per `.rs` file (enforced by CI).
 
 ---
 
