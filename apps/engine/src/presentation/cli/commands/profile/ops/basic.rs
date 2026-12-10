@@ -6,6 +6,7 @@ use anyhow::{Context, Result, bail};
 use super::io::{count, print_diagnostics};
 use crate::application::use_cases::list_profiles::ListProfiles;
 use crate::application::use_cases::validate_profile::ValidateProfile;
+use crate::domain::runtime::profile_to_flags;
 use crate::presentation::cli::state::CliState;
 
 pub(crate) async fn validate(target: PathBuf, strict: bool, state: &CliState) -> Result<()> {
@@ -32,6 +33,18 @@ pub(crate) async fn show(target: PathBuf, state: &CliState) -> Result<()> {
         .await
         .with_context(|| format!("loading {}", target.display()))?;
     println!("{}", serde_json::to_string_pretty(&profile)?);
+    Ok(())
+}
+
+pub(crate) async fn show_flags(target: PathBuf, state: &CliState) -> Result<()> {
+    let profile = state
+        .profile_repo
+        .load(&target)
+        .await
+        .with_context(|| format!("loading {}", target.display()))?;
+    for flag in profile_to_flags(&profile) {
+        println!("{flag}");
+    }
     Ok(())
 }
 

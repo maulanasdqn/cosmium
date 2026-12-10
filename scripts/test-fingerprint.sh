@@ -175,39 +175,24 @@ done
 [[ -s "${tmp}/port" ]] || { log_error "Probe server did not start. Make sure python3 is installed."; exit 1; }
 port=$(cat "${tmp}/port")
 
-mapfile -t cosmium_flags < <(jq -r '
-  [
-    "--cosmium-platform=\(.identity.navigator_platform)",
-    "--cosmium-ua-platform=\(.identity.client_hints.platform)",
-    "--cosmium-ua-platform-version=\(.identity.client_hints.platform_version)",
-    "--cosmium-ua-arch=\(.identity.client_hints.architecture)",
-    "--cosmium-ua-bitness=\(.identity.client_hints.bitness)",
-    "--cosmium-languages=\(.locale.languages | join(","))",
-    "--cosmium-timezone=\(.locale.timezone)",
-    "--cosmium-hardware-concurrency=\(.hardware.hardware_concurrency)",
-    "--cosmium-device-memory=\(.hardware.device_memory_gb)",
-    "--cosmium-max-touch-points=\(.hardware.max_touch_points)",
-    "--cosmium-color-depth=\(.screen.color_depth)",
-    "--cosmium-screen-width=\(.screen.width)",
-    "--cosmium-screen-height=\(.screen.height)",
-    "--cosmium-avail-width=\(.screen.avail_width)",
-    "--cosmium-avail-height=\(.screen.avail_height)",
-    "--cosmium-avail-left=\(.screen.avail_left)",
-    "--cosmium-avail-top=\(.screen.avail_top)",
-    "--cosmium-webgl-vendor=\(.gpu.vendor)",
-    "--cosmium-webgl-renderer=\(.gpu.renderer)",
-    (.gpu.webgpu_adapter // empty |
-      "--cosmium-webgpu-vendor=\(.vendor)",
-      "--cosmium-webgpu-architecture=\(.architecture)",
-      (select(.subgroup_min_size and .subgroup_max_size) |
-        "--cosmium-webgpu-subgroup-sizes=\(.subgroup_min_size),\(.subgroup_max_size)"),
-      (select((.limits // {}) | length > 0) |
-        "--cosmium-webgpu-limits=\(.limits | to_entries | map("\(.key)=\(.value)") | join(","))"),
-      (select((.excluded_features // []) | length > 0) |
-        "--cosmium-webgpu-exclude-features=\(.excluded_features | join(","))"),
-      (select((.extra_features // []) | length > 0) |
-        "--cosmium-webgpu-extra-features=\(.extra_features | join(","))"))
-  ] | .[]' "${PROFILE}")
+read -r -a cosmium_cli <<< "${COSMIUM_CLI:-}"
+if [[ ${#cosmium_cli[@]} -eq 0 ]]; then
+  if command -v cosmium >/dev/null; then
+    cosmium_cli=(cosmium)
+  elif command -v cargo >/dev/null; then
+    cosmium_cli=(cargo run -q --manifest-path "${COSMIUM_ROOT}/Cargo.toml" -p cosmium-cli --)
+  else
+    log_error "The cosmium CLI is missing. Install it from the release (cosmium-linux-x86_64.tar.gz) or set COSMIUM_CLI."
+    exit 1
+  fi
+fi
+profile_path="$(cd "$(dirname "${PROFILE}")" && pwd)/$(basename "${PROFILE}")"
+mapfile -t cosmium_flags < <("${cosmium_cli[@]}" profile flags "${profile_path}")
+if [[ ${#cosmium_flags[@]} -eq 0 ]]; then
+  log_error "The cosmium CLI gave no switches for ${PROFILE}. Run: ${cosmium_cli[*]} profile flags ${profile_path}"
+  exit 1
+fi
+log_info "Switches: ${#cosmium_flags[@]} from ${cosmium_cli[*]} profile flags"
 
 "${BIN}" \
   "${cosmium_flags[@]}" \
