@@ -154,6 +154,8 @@ Schema: [`profiles/schema.json`](profiles/schema.json). Examples: `profiles/win1
 
 ```
 cosmium profile validate <name|path>           # schema + coherence check
+cosmium profile validate <name|path> \         # also check the proxy exit IP against the profile
+                         --proxy <url>
 cosmium profile show <name|path>               # parsed JSON dump
 cosmium profile flags <name|path>              # Chromium switches for the profile, one per line
 cosmium profile list                           # enumerate profiles in COSMIUM_PROFILES_DIR
@@ -175,6 +177,29 @@ cosmium build [--from <phase>] [--only <phase>] # full Chromium build pipeline
               [--tag VERSION]
 cosmium test fingerprint --profile <name|path>  # probe binary against profile, pass/fail report
                          [--binary PATH]
+```
+
+### Proxy check before launch
+
+Before a scrape starts a browser with a proxy, Cosmium gets the exit IP, the country, the timezone and the latency through that proxy. It compares them with the profile:
+
+- A profile timezone with a different UTC offset than the exit IP timezone is a blocking mismatch. Set `locale.timezone` to the exit timezone, or use `--geo-sync`.
+- A first language whose region is not the exit country (for example `en-US` on an Indonesian IP) is a warning only.
+
+`--proxy-policy` on `cosmium scrape page` sets what happens:
+
+| Policy | Mismatch | Proxy does not answer |
+|---|---|---|
+| `off` | no check | no check |
+| `warn` (default) | log a warning | log a warning |
+| `block` | stop the launch on a blocking mismatch | stop the launch |
+
+Add `--require-proxy` to stop a scrape that has no proxy. In the HTTP API, send `"proxy_guard": {"policy": "block", "is_proxy_required": true}`.
+
+Check a profile and a proxy together before you use them:
+
+```bash
+cosmium profile validate win11_rtx3060_en-us --proxy http://user:pass@host:port
 ```
 
 ### LLM-assisted profile authoring (OpenRouter)

@@ -48,6 +48,7 @@ pub(super) async fn launch(
             profile.locale.timezone = tz;
         }
     }
+    super::preflight::validate_proxy(input.proxy_guard, proxy_url, &profile.locale).await?;
 
     let mut flags = base_flags(input, &profile, proxy.is_some());
     let forwarder = match &proxy {
