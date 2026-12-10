@@ -149,7 +149,25 @@
             "architecture": { "type": "string", "description": "Dawn architecture name, lowercase with hyphens.", "examples": ["ampere", "lovelace", "rdna-2", "gcn-4", "gen-9", "metal-3"] },
             "device": { "type": "string" },
             "subgroup_min_size": { "type": "integer", "minimum": 1, "description": "GPUAdapterInfo.subgroupMinSize. NVIDIA and Apple report 32, AMD RDNA on D3D12 reports 64." },
-            "subgroup_max_size": { "type": "integer", "minimum": 1, "description": "GPUAdapterInfo.subgroupMaxSize." }
+            "subgroup_max_size": { "type": "integer", "minimum": 1, "description": "GPUAdapterInfo.subgroupMaxSize." },
+            "limits": {
+              "type": "object",
+              "description": "GPUAdapter.limits reported instead of the real adapter values. Keys are GPUSupportedLimits attribute names. Set only values measured on the real GPU.",
+              "additionalProperties": { "type": "integer", "minimum": 0 },
+              "examples": [{ "maxTextureDimension2D": 16384, "maxComputeInvocationsPerWorkgroup": 1024 }]
+            },
+            "excluded_features": {
+              "type": "array",
+              "description": "GPUAdapter.features hidden from the page. D3D12 has no ASTC or ETC2 formats, so Windows profiles hide the formats that SwiftShader advertises.",
+              "items": { "type": "string" },
+              "examples": [["texture-compression-astc", "texture-compression-astc-sliced-3d", "texture-compression-etc2"]]
+            },
+            "extra_features": {
+              "type": "array",
+              "description": "GPUAdapter.features that the real GPU has but the software adapter lacks. The page sees them in adapter.features and device.features, but a shader that uses one fails.",
+              "items": { "type": "string" },
+              "examples": [["shader-f16", "dual-source-blending"]]
+            }
           }
         }
       }

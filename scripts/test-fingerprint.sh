@@ -44,6 +44,17 @@ probes=(
   "screen_avail_lte|availHeight must not exceed height|String(screen.availHeight <= screen.height)|^true$"
   "color_depth|screen.colorDepth matches profile|String(screen.colorDepth)|^\${screen.color_depth}$"
   "audio_sr|AudioContext sampleRate matches profile|String(new AudioContext().sampleRate)|^\${audio.sample_rate}$"
+  "webgpu_adapter|requestAdapter() returns an adapter|String((await navigator.gpu.requestAdapter()) !== null)|^true$"
+  "webgpu_fallback|adapter.info.isFallbackAdapter is false|String((await navigator.gpu.requestAdapter()).info.isFallbackAdapter)|^false$"
+  "webgpu_vendor|adapter.info.vendor matches profile|(await navigator.gpu.requestAdapter()).info.vendor|^\${gpu.webgpu_adapter.vendor}$"
+  "webgpu_tex2d|adapter.limits.maxTextureDimension2D matches profile|String((await navigator.gpu.requestAdapter()).limits.maxTextureDimension2D)|^\${gpu.webgpu_adapter.limits.maxTextureDimension2D}$"
+  "webgpu_invocations|adapter.limits.maxComputeInvocationsPerWorkgroup matches profile|String((await navigator.gpu.requestAdapter()).limits.maxComputeInvocationsPerWorkgroup)|^\${gpu.webgpu_adapter.limits.maxComputeInvocationsPerWorkgroup}$"
+  "webgpu_no_astc|adapter.features hides texture-compression-astc|String((await navigator.gpu.requestAdapter()).features.has('texture-compression-astc'))|^false$"
+  "webgpu_no_experimental|adapter.features has no chromium-experimental features|String([...(await navigator.gpu.requestAdapter()).features].some(f => f.startsWith('chromium-experimental')))|^false$"
+  "webgpu_feature_count|adapter.features size|String((await navigator.gpu.requestAdapter()).features.size)|^[0-9]+$"
+  "webgpu_device|requestDevice() accepts the profile limit and an extra feature|(async () => { const a = await navigator.gpu.requestAdapter(); const d = await a.requestDevice({requiredLimits: {maxTextureDimension2D: a.limits.maxTextureDimension2D}, requiredFeatures: [...a.features]}); return d.limits.maxTextureDimension2D + ',' + d.features.size; })()|^\${gpu.webgpu_adapter.limits.maxTextureDimension2D},[0-9]+$"
+  "webgpu_limit_error|requestDevice() above the profile limit gives the Dawn error|(async () => { const a = await navigator.gpu.requestAdapter(); try { await a.requestDevice({requiredLimits: {maxBufferSize: a.limits.maxBufferSize * 2}}); return 'resolved'; } catch (e) { return e.name + ': ' + e.message.split(String.fromCharCode(10))[0]; } })()|^OperationError: Failed to execute 'requestDevice' on 'GPUAdapter': Required limit \\([0-9]+\\) is greater than the supported limit \\(\${gpu.webgpu_adapter.limits.maxBufferSize}\\)\\.$"
+  "webgpu_force_fallback|forceFallbackAdapter returns null|String(await navigator.gpu.requestAdapter({forceFallbackAdapter: true}))|^null$"
 )
 
 regex_escape() {
@@ -58,7 +69,7 @@ resolve_mode() {
   [[ "${mode}" == pattern ]] && langs_json=$(regex_escape "${langs_json}")
   expr="${expr//\$\{identity_languages_json\}/${langs_json}}"
 
-  while [[ "${expr}" =~ \$\{([a-z_]+(\.[a-z_]+)*)\} ]]; do
+  while [[ "${expr}" =~ \$\{([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*)\} ]]; do
     local path="${BASH_REMATCH[1]}"
     local val
     val=$(jq -r ".${path}" "${PROFILE}")
@@ -103,6 +114,7 @@ async function run(probes) {
     }
   }
   document.getElementById('out').textContent = out.join('\n');
+  await fetch('/results', {method: 'POST', body: out.join('\n')});
 }
 run(__PROBES__);
 </script>
@@ -122,7 +134,7 @@ js_probes+="]"
 sed -i.bak "s|__PROBES__|${js_probes}|" "${tmp}/probes.html"
 
 python3 - "${tmp}" > "${tmp}/port" << 'PYEOF' &
-import http.server, json, sys
+import http.server, json, os, sys
 
 root = sys.argv[1]
 
@@ -140,6 +152,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):
+        length = int(self.headers.get('Content-Length', 0))
+        with open(os.path.join(root, 'results.txt'), 'wb') as out:
+            out.write(self.rfile.read(length))
+        self.send_response(204)
+        self.end_headers()
+
     def log_message(self, *args):
         pass
 
@@ -156,7 +175,6 @@ done
 [[ -s "${tmp}/port" ]] || { log_error "Probe server did not start. Make sure python3 is installed."; exit 1; }
 port=$(cat "${tmp}/port")
 
-out_dump="${tmp}/dump.html"
 mapfile -t cosmium_flags < <(jq -r '
   [
     "--cosmium-platform=\(.identity.navigator_platform)",
@@ -177,7 +195,18 @@ mapfile -t cosmium_flags < <(jq -r '
     "--cosmium-avail-left=\(.screen.avail_left)",
     "--cosmium-avail-top=\(.screen.avail_top)",
     "--cosmium-webgl-vendor=\(.gpu.vendor)",
-    "--cosmium-webgl-renderer=\(.gpu.renderer)"
+    "--cosmium-webgl-renderer=\(.gpu.renderer)",
+    (.gpu.webgpu_adapter // empty |
+      "--cosmium-webgpu-vendor=\(.vendor)",
+      "--cosmium-webgpu-architecture=\(.architecture)",
+      (select(.subgroup_min_size and .subgroup_max_size) |
+        "--cosmium-webgpu-subgroup-sizes=\(.subgroup_min_size),\(.subgroup_max_size)"),
+      (select((.limits // {}) | length > 0) |
+        "--cosmium-webgpu-limits=\(.limits | to_entries | map("\(.key)=\(.value)") | join(","))"),
+      (select((.excluded_features // []) | length > 0) |
+        "--cosmium-webgpu-exclude-features=\(.excluded_features | join(","))"),
+      (select((.extra_features // []) | length > 0) |
+        "--cosmium-webgpu-extra-features=\(.extra_features | join(","))"))
   ] | .[]' "${PROFILE}")
 
 "${BIN}" \
@@ -185,14 +214,22 @@ mapfile -t cosmium_flags < <(jq -r '
   --headless=new \
   --disable-gpu-sandbox \
   --no-sandbox \
-  --virtual-time-budget="${VIRTUAL_TIME_BUDGET_MS:-10000}" \
-  --dump-dom \
-  "http://127.0.0.1:${port}/probes.html" > "${out_dump}" 2>/dev/null
+  --user-data-dir="${tmp}/profile" \
+  "http://127.0.0.1:${port}/probes.html" > "${tmp}/chrome.log" 2>&1 &
+chrome_pid=$!
+trap 'kill "${chrome_pid}" "${server_pid}" 2>/dev/null; rm -rf "${tmp}"' EXIT
 
-results=$(grep -oP '\{"id":[^}]+\}' "${out_dump}" || true)
+timeout_s="${PROBE_TIMEOUT_S:-60}"
+for _ in $(seq $((timeout_s * 10))); do
+  [[ -s "${tmp}/results.txt" ]] && break
+  sleep 0.1
+done
+kill "${chrome_pid}" 2>/dev/null || true
+
+results=$(grep -oP '\{"id":[^}]+\}' "${tmp}/results.txt" 2>/dev/null || true)
 if [[ -z "${results}" ]]; then
-  log_error "No probe results captured. Dump:"
-  cat "${out_dump}" >&2
+  log_error "No probe results in ${timeout_s}s. Set PROBE_TIMEOUT_S for a slower host. Chrome log:"
+  tail -20 "${tmp}/chrome.log" >&2
   exit 1
 fi
 

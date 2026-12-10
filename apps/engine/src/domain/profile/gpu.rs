@@ -49,6 +49,12 @@ pub struct WebGpuAdapter {
     pub subgroup_min_size: Option<u32>,
     #[serde(default)]
     pub subgroup_max_size: Option<u32>,
+    #[serde(default)]
+    pub limits: IndexMap<String, u64>,
+    #[serde(default)]
+    pub excluded_features: Vec<String>,
+    #[serde(default)]
+    pub extra_features: Vec<String>,
 }
 
 impl WebGpuAdapter {
@@ -60,6 +66,27 @@ impl WebGpuAdapter {
         ));
         if let (Some(min), Some(max)) = (self.subgroup_min_size, self.subgroup_max_size) {
             f.push(format!("--cosmium-webgpu-subgroup-sizes={min},{max}"));
+        }
+        if !self.limits.is_empty() {
+            let limits = self
+                .limits
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect::<Vec<_>>()
+                .join(",");
+            f.push(format!("--cosmium-webgpu-limits={limits}"));
+        }
+        if !self.excluded_features.is_empty() {
+            f.push(format!(
+                "--cosmium-webgpu-exclude-features={}",
+                self.excluded_features.join(",")
+            ));
+        }
+        if !self.extra_features.is_empty() {
+            f.push(format!(
+                "--cosmium-webgpu-extra-features={}",
+                self.extra_features.join(",")
+            ));
         }
     }
 }
@@ -108,6 +135,27 @@ mod tests {
                 "--cosmium-webgpu-vendor=nvidia",
                 "--cosmium-webgpu-architecture=ampere",
                 "--cosmium-webgpu-subgroup-sizes=32,32",
+            ]
+        );
+    }
+
+    #[test]
+    fn webgpu_adapter_emits_limits_and_excluded_features() {
+        let a: super::WebGpuAdapter = serde_json::from_str(
+            r#"{"vendor":"nvidia","architecture":"ampere",
+                "limits":{"maxTextureDimension2D":16384,"maxBufferSize":4294967296},
+                "excluded_features":["texture-compression-astc","texture-compression-etc2"],
+                "extra_features":["shader-f16"]}"#,
+        )
+        .expect("adapter parses");
+        let mut f = Vec::new();
+        a.push_flags(&mut f);
+        assert_eq!(
+            &f[2..],
+            [
+                "--cosmium-webgpu-limits=maxTextureDimension2D=16384,maxBufferSize=4294967296",
+                "--cosmium-webgpu-exclude-features=texture-compression-astc,texture-compression-etc2",
+                "--cosmium-webgpu-extra-features=shader-f16",
             ]
         );
     }

@@ -1,6 +1,45 @@
 use crate::domain::profile::Profile;
 use crate::domain::profile::validation::Diagnostic;
 
+const KNOWN_LIMITS: [&str; 36] = [
+    "maxTextureDimension1D",
+    "maxTextureDimension2D",
+    "maxTextureDimension3D",
+    "maxTextureArrayLayers",
+    "maxBindGroups",
+    "maxBindGroupsPlusVertexBuffers",
+    "maxBindingsPerBindGroup",
+    "maxDynamicUniformBuffersPerPipelineLayout",
+    "maxDynamicStorageBuffersPerPipelineLayout",
+    "maxSampledTexturesPerShaderStage",
+    "maxSamplersPerShaderStage",
+    "maxStorageBuffersPerShaderStage",
+    "maxStorageTexturesPerShaderStage",
+    "maxUniformBuffersPerShaderStage",
+    "maxUniformBufferBindingSize",
+    "maxStorageBufferBindingSize",
+    "minUniformBufferOffsetAlignment",
+    "minStorageBufferOffsetAlignment",
+    "maxVertexBuffers",
+    "maxBufferSize",
+    "maxVertexAttributes",
+    "maxVertexBufferArrayStride",
+    "maxInterStageShaderVariables",
+    "maxColorAttachments",
+    "maxColorAttachmentBytesPerSample",
+    "maxComputeWorkgroupStorageSize",
+    "maxComputeInvocationsPerWorkgroup",
+    "maxComputeWorkgroupSizeX",
+    "maxComputeWorkgroupSizeY",
+    "maxComputeWorkgroupSizeZ",
+    "maxComputeWorkgroupsPerDimension",
+    "maxStorageBuffersInFragmentStage",
+    "maxStorageTexturesInFragmentStage",
+    "maxStorageBuffersInVertexStage",
+    "maxStorageTexturesInVertexStage",
+    "maxImmediateSize",
+];
+
 pub(crate) fn webgpu_matches_webgl(p: &Profile) -> Vec<Diagnostic> {
     let Some(adapter) = &p.gpu.webgpu_adapter else {
         return vec![];
@@ -27,6 +66,16 @@ pub(crate) fn webgpu_matches_webgl(p: &Profile) -> Vec<Diagnostic> {
             "without subgroup_min_size and subgroup_max_size the real GPU's subgroup sizes leak through adapter.info",
         )),
     }
+    for name in adapter.limits.keys() {
+        if !KNOWN_LIMITS.contains(&name.as_str()) {
+            out.push(Diagnostic::err(
+                "gpu.webgpu_adapter.limits",
+                format!(
+                    "unknown WebGPU limit '{name}'; the browser ignores it and the real value shows"
+                ),
+            ));
+        }
+    }
     out
 }
 
@@ -44,6 +93,9 @@ mod tests {
             device: String::new(),
             subgroup_min_size: min,
             subgroup_max_size: max,
+            limits: indexmap::IndexMap::new(),
+            excluded_features: Vec::new(),
+            extra_features: Vec::new(),
         });
         p
     }
@@ -57,6 +109,18 @@ mod tests {
     fn flags_vendor_that_contradicts_webgl() {
         let diags = webgpu_matches_webgl(&with_adapter("amd", Some(64), Some(64)));
         assert!(diags.iter().any(|d| d.field == "gpu.webgpu_adapter.vendor"));
+    }
+
+    #[test]
+    fn flags_unknown_limit_name() {
+        let mut p = with_adapter("nvidia", Some(32), Some(32));
+        if let Some(a) = p.gpu.webgpu_adapter.as_mut() {
+            a.limits.insert("maxTextureSize".to_owned(), 16384);
+            a.limits.insert("maxTextureDimension2D".to_owned(), 16384);
+        }
+        let diags = webgpu_matches_webgl(&p);
+        assert_eq!(diags.len(), 1);
+        assert!(diags.iter().any(|d| d.field == "gpu.webgpu_adapter.limits"));
     }
 
     #[test]

@@ -35,3 +35,4 @@
 0035-restrict-fonts-to-profile.patch
 0036-mask-media-devices-to-profile.patch
 0037-spoof-ua-platform-in-client-hint-headers.patch
+0038-expose-webgpu-adapter-on-software-gpu.patch
