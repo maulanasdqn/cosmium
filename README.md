@@ -177,6 +177,18 @@ cosmium test fingerprint --profile <name|path>  # probe binary against profile, 
                          [--binary PATH]
 ```
 
+### Proxies
+
+`cosmium scrape page --proxy <url>` (and `proxy` in the HTTP API) accepts these URL schemes:
+
+| Scheme | Authentication | DNS |
+|---|---|---|
+| `http://[user:pass@]host:port` | Basic, sent by Cosmium | resolved by the proxy |
+| `socks5://[user:pass@]host:port` | user and password (RFC 1929), sent by Cosmium | resolved by the proxy |
+| `socks5h://...` | same as `socks5://` | resolved by the proxy |
+
+Chrome connects to a local forwarder on `127.0.0.1`, and the forwarder adds the authentication and connects to the upstream proxy. Chrome cannot send a SOCKS5 password by itself, so the forwarder is necessary for authenticated SOCKS5. The forwarder sends host names to the SOCKS5 proxy and does not resolve them on the host, so DNS does not show the host location. Encode special characters in the user name or password with `%`, for example `%40` for `@`.
+
 ### LLM-assisted profile authoring (OpenRouter)
 
 ```bash
