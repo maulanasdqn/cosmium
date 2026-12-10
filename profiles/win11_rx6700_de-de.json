@@ -70,7 +70,7 @@
       "vendor": "amd",
       "architecture": "rdna-2",
       "device": "rx-6700-xt",
-      "subgroup_min_size": 64,
+      "subgroup_min_size": 32,
       "subgroup_max_size": 64,
       "limits": {
         "maxTextureDimension1D": 16384,
