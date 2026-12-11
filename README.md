@@ -55,8 +55,8 @@ cosmium/
 │           └── presentation/cli/    clap parser + command handlers
 │
 ├── patches/                         Chromium C++ patches, applied in `series` order
-│   ├── series                       42 patches (0001–0042)
-│   ├── 0001-strip-navigator-webdriver.patch … 0042-keep-webgpu-canvas-copy-on-cpu-adapter.patch
+│   ├── series                       43 patches (0001–0043)
+│   ├── 0001-strip-navigator-webdriver.patch … 0043-make-canvas-noise-match-chromium-output.patch
 │   └── design/                      early design notes
 │
 ├── profiles/                        coherent fingerprint specifications (JSON)
@@ -82,7 +82,7 @@ cosmium/
 
 ## Patches
 
-42 patches against Chromium `158.0.8127.37` (see `VERSION` and `patches/series`). Each patch header names the target files, the switches it reads, and the probe that tests it.
+43 patches against Chromium `158.0.8127.37` (see `VERSION` and `patches/series`). Each patch header names the target files, the switches it reads, and the probe that tests it.
 
 | # | Switch | Surface |
 |---|---|---|
@@ -128,6 +128,7 @@ cosmium/
 | 0040 | `--cosmium-webgpu-canvas-format` | `navigator.gpu.getPreferredCanvasFormat()` (`bgra8unorm` on Windows and macOS) |
 | 0041 | `--cosmium-canvas-seed` | Canvas noise leaves fully transparent pixels at `0,0,0,0`, like stock Chrome |
 | 0042 | none | A WebGPU canvas in the document reads back its last frame with `drawImage()` on a CPU adapter |
+| 0043 | `--cosmium-canvas-seed` | Canvas noise changes only anti-aliased edge pixels, by 1 on one channel. Solid fills, pure colors and translucent pixels stay exact, and a pixel reads the same through each rectangle |
 
 The engine sends every switch from the profile. Run `cosmium profile flags <profile>` to see the exact list, or read `apps/engine/src/domain/runtime/flags/switches.rs`.
 
@@ -536,13 +537,13 @@ let flags = profile_to_flags(&profile);
 - **Datacenter ASN detection.** Anti-bot vendors score IP type (datacenter vs residential vs mobile) at the network layer. No browser patch fixes this — run cosmium behind a residential or mobile proxy.
 - **Behavioral analysis.** Mouse curves, scroll rhythm, dwell time, click entropy. These belong in your automation layer, not in the browser binary.
 - **Captcha solving.** Out of scope. Plug a captcha solver into your own automation layer.
-- **GPU speed on a host without a GPU.** On such a host, the WebGPU adapter is SwiftShader, which runs on the CPU. The adapter info, the limits and the features follow the profile, but a compute pass is much slower than on a discrete GPU, and a page can time it (the `webgpu_compute_ms` probe prints the time). A render to a WebGPU canvas works in `--headless=new` (patch 0039). In a headful browser under Xvfb, the render passes but `drawImage()` of the canvas reads empty pixels ([#38](https://github.com/maulanasdqn/cosmium/issues/38)). If a target site uses WebGPU, run Cosmium on a host with a GPU.
+- **GPU speed on a host without a GPU.** On such a host, the WebGPU adapter is SwiftShader, which runs on the CPU. The adapter info, the limits and the features follow the profile, but a compute pass is much slower than on a discrete GPU, and a page can time it (the `webgpu_compute_ms` probe prints the time). A render to a WebGPU canvas works in `--headless=new` (patch 0039). On a CPU adapter, `drawImage()` of a WebGPU canvas in the document reads its last frame (patch 0042). If a target site uses WebGPU, run Cosmium on a host with a GPU.
 
 ---
 
 ## Status
 
-- The 42 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.2 ships the Linux x86_64 browser.
+- The 43 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.2 ships the Linux x86_64 browser.
 - `scripts/test-fingerprint.sh` passes on the v0.7.2 browser with the `win11_rtx3060_en-us` profile on a host without a GPU.
 - `cargo test --workspace` passes, and `cargo clippy --workspace --all-targets -- -D warnings` is clean.
 - Code style: no comments, max 200 lines per `.rs` file (enforced by CI).

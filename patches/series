@@ -40,3 +40,4 @@
 0040-spoof-webgpu-preferred-canvas-format.patch
 0041-skip-canvas-noise-on-transparent-pixels.patch
 0042-keep-webgpu-canvas-copy-on-cpu-adapter.patch
+0043-make-canvas-noise-match-chromium-output.patch
