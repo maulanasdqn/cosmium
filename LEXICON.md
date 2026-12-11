@@ -32,6 +32,8 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | exit | The public IP address, country and timezone where proxied traffic leaves the proxy. |
 | mismatch | A difference between the profile and the exit that a site can detect. |
 | guard | The proxy settings that decide if a launch continues after the exit check. |
+| upstream | The proxy or tunnel that the local forwarder sends browser traffic to. |
+| wireguard | A VPN protocol. Cosmium runs a WireGuard tunnel in its own process and uses it as an upstream. |
 
 ## Technical verbs
 

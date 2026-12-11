@@ -109,12 +109,11 @@ fn plan_keystrokes(chars: &[char]) -> Vec<KeyPlan> {
         .enumerate()
         .map(|(i, ch)| {
             let mut iki = rng.random_range(IKI_MIN_MS..=IKI_MAX_MS);
-            if i > 0 {
-                if let Some(&prev) = chars.get(i - 1) {
-                    if is_fast_digraph(prev, *ch) {
-                        iki = iki.saturating_sub(DIGRAPH_SPEEDUP_MS);
-                    }
-                }
+            if i > 0
+                && let Some(&prev) = chars.get(i - 1)
+                && is_fast_digraph(prev, *ch)
+            {
+                iki = iki.saturating_sub(DIGRAPH_SPEEDUP_MS);
             }
             if rng.random_bool(PAUSE_CHANCE) {
                 iki += rng.random_range(PAUSE_MIN_MS..=PAUSE_MAX_MS);

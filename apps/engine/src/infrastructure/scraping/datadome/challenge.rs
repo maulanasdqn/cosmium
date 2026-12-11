@@ -16,37 +16,37 @@ pub async fn wait_for_challenge_js(page: &Page, initial_cookie: Option<&str>) ->
         tokio::time::sleep(POLL_INTERVAL).await;
 
         let current_cookie = get_dd_cookie_value(page).await;
-        if let Some(ref cookie_val) = current_cookie {
-            if !initial.is_empty() && cookie_val != &initial {
-                tracing::info!("verification cookie updated");
-                tokio::time::sleep(Duration::from_secs(2)).await;
+        if let Some(ref cookie_val) = current_cookie
+            && !initial.is_empty()
+            && cookie_val != &initial
+        {
+            tracing::info!("verification cookie updated");
+            tokio::time::sleep(Duration::from_secs(2)).await;
 
-                if let Some(html) = cdp_content_with_timeout(page, Duration::from_secs(5)).await {
-                    let verdict = classify(&html);
-                    if matches!(verdict, DdVerdict::Clean) {
-                        tracing::info!("verification challenge resolved");
-                        return DdVerdict::Clean;
-                    }
-                    tracing::debug!(
-                        "verification cookie changed but the challenge page is still shown"
-                    );
+            if let Some(html) = cdp_content_with_timeout(page, Duration::from_secs(5)).await {
+                let verdict = classify(&html);
+                if matches!(verdict, DdVerdict::Clean) {
+                    tracing::info!("verification challenge resolved");
+                    return DdVerdict::Clean;
                 }
+                tracing::debug!(
+                    "verification cookie changed but the challenge page is still shown"
+                );
             }
         }
 
-        if let Ok(Some(url)) = page.url().await {
-            if !url.contains("captcha-delivery") && !url.contains("geo.captcha") {
-                if let Some(html) = cdp_content_with_timeout(page, Duration::from_secs(5)).await {
-                    if !html.contains("captcha-delivery.com") {
-                        tracing::info!("left the verification page");
-                        return DdVerdict::Clean;
-                    }
-                }
-            }
+        if let Ok(Some(url)) = page.url().await
+            && !url.contains("captcha-delivery")
+            && !url.contains("geo.captcha")
+            && let Some(html) = cdp_content_with_timeout(page, Duration::from_secs(5)).await
+            && !html.contains("captcha-delivery.com")
+        {
+            tracing::info!("left the verification page");
+            return DdVerdict::Clean;
         }
 
         let elapsed = start.elapsed().as_secs();
-        if elapsed % 5 == 0 && elapsed > 0 {
+        if elapsed.is_multiple_of(5) && elapsed > 0 {
             tracing::debug!(elapsed, "still waiting for verification");
         }
     }

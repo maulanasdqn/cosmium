@@ -22,7 +22,7 @@ The Rust workspace follows a clean-architecture layout (domain → application �
 ```
 cosmium/
 ├── Cargo.toml                       workspace
-├── rust-toolchain.toml              1.85 / edition 2024
+├── rust-toolchain.toml              1.91 / edition 2024
 ├── VERSION                          pinned Chromium tag (158.0.8127.37)
 │
 ├── .config/                         env + logger bootstrap shared by all binaries
@@ -191,8 +191,15 @@ cosmium test fingerprint --profile <name|path>  # probe binary against profile, 
 | `http://[user:pass@]host:port` | Basic, sent by Cosmium | resolved by the proxy |
 | `socks5://[user:pass@]host:port` | user and password (RFC 1929), sent by Cosmium | resolved by the proxy |
 | `socks5h://...` | same as `socks5://` | resolved by the proxy |
+| `wireguard:///path/to/peer.conf` | the keys in the WireGuard config file | resolved by the `DNS` server in the config, through the tunnel |
 
 Chrome connects to a local forwarder on `127.0.0.1`, and the forwarder adds the authentication and connects to the upstream proxy. Chrome cannot send a SOCKS5 password by itself, so the forwarder is necessary for authenticated SOCKS5. The forwarder sends host names to the SOCKS5 proxy and does not resolve them on the host, so DNS does not show the host location. Encode special characters in the user name or password with `%`, for example `%40` for `@`.
+
+For `wireguard://`, the forwarder runs a WireGuard tunnel in the Cosmium process (boringtun and smoltcp, through `wgproxyrs`). It does not need root, and it does not make a network interface or change the routes of the host. Use a standard `wg-quick` config file with `[Interface]` (`PrivateKey`, `Address`, `DNS`) and one or more `[Peer]` sections. The config must have a `DNS` server, so that DNS goes through the tunnel and does not leak. If the handshake does not complete in 10 s, the launch stops. Cosmium never sends the traffic directly. Encode a space in the path with `%20`.
+
+```sh
+cosmium scrape page https://example.com --profile win11_rtx3060_en-us --proxy wireguard:///etc/wireguard/de-fra.conf --geo-sync
+```
 
 ### Proxy check before launch
 

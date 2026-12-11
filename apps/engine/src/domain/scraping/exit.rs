@@ -60,13 +60,12 @@ pub fn find_exit_mismatches(
     if let (Some(profile_offset), Some(exit_offset)) = (
         get_utc_offset(&locale.timezone, at),
         get_utc_offset(&exit.timezone, at),
-    ) {
-        if profile_offset != exit_offset {
-            out.push(ExitMismatch::TimezoneOffset {
-                profile: locale.timezone.clone(),
-                exit: exit.timezone.clone(),
-            });
-        }
+    ) && profile_offset != exit_offset
+    {
+        out.push(ExitMismatch::TimezoneOffset {
+            profile: locale.timezone.clone(),
+            exit: exit.timezone.clone(),
+        });
     }
     if let Some(language) = locale.languages.first() {
         let region = language.rsplit('-').next().unwrap_or_default();

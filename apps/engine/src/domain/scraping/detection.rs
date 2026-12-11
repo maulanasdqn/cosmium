@@ -43,10 +43,10 @@ pub fn is_blocked(http_status: i32, body: &[u8], final_url: &str) -> bool {
 }
 
 fn is_block_page(html: &str, body_len: usize) -> bool {
-    if let Some(title) = extract_title(html) {
-        if TITLE_BLOCK_MARKERS.iter().any(|m| title.contains(m)) {
-            return true;
-        }
+    if let Some(title) = extract_title(html)
+        && TITLE_BLOCK_MARKERS.iter().any(|m| title.contains(m))
+    {
+        return true;
     }
     if body_len <= SHORT_PAGE_BYTES {
         let marker_count = CHALLENGE_MARKERS

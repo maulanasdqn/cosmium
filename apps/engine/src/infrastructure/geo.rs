@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
 
-use crate::domain::scraping::ExitInfo;
+use crate::domain::scraping::{ExitInfo, ProxyConfig, is_wireguard_url};
+use crate::infrastructure::scraping::proxy::ProxyForwarder;
 
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(6);
 
@@ -23,7 +24,17 @@ pub async fn fetch_exit(proxy: Option<&str>) -> Option<ExitInfo> {
     if cached.is_some() {
         return cached;
     }
-    let client = client(proxy)?;
+    let forwarder = match proxy {
+        Some(url) if is_wireguard_url(url) => Some(
+            ProxyForwarder::start(&ProxyConfig {
+                url: url.to_owned(),
+            })
+            .await?,
+        ),
+        Some(_) | None => None,
+    };
+    let local_proxy = forwarder.as_ref().map(ProxyForwarder::get_proxy_url);
+    let client = client(local_proxy.as_deref().or(proxy))?;
     let started = Instant::now();
     let mut exit = match ipwho(&client).await {
         Some(exit) => exit,

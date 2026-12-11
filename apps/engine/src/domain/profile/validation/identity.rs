@@ -16,21 +16,21 @@ pub(super) fn platform(p: &Profile) -> Vec<Diagnostic> {
     };
 
     let mut out = Vec::new();
-    if let (Some(ua), Some(nav)) = (ua_os, nav_os) {
-        if ua != nav {
-            out.push(Diagnostic::err(
-                "identity.navigator_platform",
-                format!("UA implies {ua} but navigator.platform implies {nav}"),
-            ));
-        }
+    if let (Some(ua), Some(nav)) = (ua_os, nav_os)
+        && ua != nav
+    {
+        out.push(Diagnostic::err(
+            "identity.navigator_platform",
+            format!("UA implies {ua} but navigator.platform implies {nav}"),
+        ));
     }
-    if let Some(ua) = ua_os {
-        if ua != ch.as_str() {
-            out.push(Diagnostic::err(
-                "identity.client_hints.platform",
-                format!("UA implies {ua} but Sec-CH-UA-Platform is {ch:?}"),
-            ));
-        }
+    if let Some(ua) = ua_os
+        && ua != ch.as_str()
+    {
+        out.push(Diagnostic::err(
+            "identity.client_hints.platform",
+            format!("UA implies {ua} but Sec-CH-UA-Platform is {ch:?}"),
+        ));
     }
     out
 }

@@ -1,3 +1,5 @@
+use std::fmt::Write;
+
 use serde_json::Value;
 
 use crate::domain::scraping::validation::Verdict;
@@ -27,11 +29,11 @@ pub(super) fn evaluate_sannysoft(raw: &str) -> (Verdict, String) {
         failed.len()
     );
     if !failed.is_empty() {
-        detail.push_str(&format!(" ({})", failed.join(", ")));
+        let _ = write!(detail, " ({})", failed.join(", "));
         return (Verdict::Fail, detail);
     }
     if !warn.is_empty() {
-        detail.push_str(&format!(" (warn: {})", warn.join(", ")));
+        let _ = write!(detail, " (warn: {})", warn.join(", "));
     }
     if passed < 20 {
         return (Verdict::Warn, detail);

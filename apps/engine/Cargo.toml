@@ -37,6 +37,10 @@ tracing.workspace = true
 chromiumoxide.workspace = true
 futures-util.workspace = true
 rand.workspace = true
+wgproxyrs.workspace = true
+
+[dev-dependencies]
+smoltcp.workspace = true
 
 [lints]
 workspace = true

@@ -6,7 +6,7 @@ use tokio::net::TcpStream;
 
 use super::upstream::Upstream;
 
-const BAD_GATEWAY: &[u8] = b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n";
+pub(super) const BAD_GATEWAY: &[u8] = b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n";
 
 pub(super) async fn tunnel(mut client: TcpStream, upstream: &Upstream) {
     let Upstream::Socks5 { addr, credentials } = upstream else {
@@ -71,7 +71,7 @@ pub(super) fn parse_request(head: &[u8]) -> Option<(String, Option<Vec<u8>>)> {
     Some((authority, Some(forward)))
 }
 
-fn split_host_port(target: &str) -> Option<(&str, u16)> {
+pub(super) fn split_host_port(target: &str) -> Option<(&str, u16)> {
     let (host, port) = target.rsplit_once(':')?;
     let host = host.trim_start_matches('[').trim_end_matches(']');
     Some((host, port.parse().ok()?))

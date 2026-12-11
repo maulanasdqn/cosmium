@@ -95,11 +95,11 @@ impl ProxyPool {
         let start = self.cursor.fetch_add(1, Ordering::Relaxed) % count;
         for i in 0..count {
             let idx = (start + i) % count;
-            if let Some(entry) = entries.get_mut(idx) {
-                if entry.is_available(now, self.config.cooldown_secs) {
-                    entry.record_use();
-                    return Some(entry.config.clone());
-                }
+            if let Some(entry) = entries.get_mut(idx)
+                && entry.is_available(now, self.config.cooldown_secs)
+            {
+                entry.record_use();
+                return Some(entry.config.clone());
             }
         }
         let entry = entries.get_mut(start)?;

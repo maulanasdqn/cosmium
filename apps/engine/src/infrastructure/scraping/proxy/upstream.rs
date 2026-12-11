@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
@@ -11,11 +13,19 @@ pub(super) enum Upstream {
         addr: String,
         credentials: Option<(String, String)>,
     },
+    WireGuard {
+        config_path: PathBuf,
+    },
 }
 
 impl Upstream {
     pub(super) fn parse(url: &str) -> Option<Self> {
         let (scheme, rest) = url.split_once("://").unwrap_or(("http", url));
+        if scheme.eq_ignore_ascii_case("wireguard") {
+            return Some(Self::WireGuard {
+                config_path: PathBuf::from(decode_percent(rest)),
+            });
+        }
         let (userinfo, addr) = match rest.rsplit_once('@') {
             Some((userinfo, addr)) => (Some(userinfo), addr),
             None => (None, rest),
@@ -97,6 +107,16 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn parses_wireguard_config_path() {
+        assert_eq!(
+            Upstream::parse("wireguard:///etc/wg/de%20fra.conf"),
+            Some(Upstream::WireGuard {
+                config_path: "/etc/wg/de fra.conf".into(),
+            })
+        );
     }
 
     #[test]
