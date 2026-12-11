@@ -7,7 +7,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.6.2"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.91"
 license = "MIT"
@@ -19,8 +19,8 @@ keywords = ["chromium", "stealth", "fingerprint", "browser", "scraping"]
 categories = ["command-line-utilities", "web-programming"]
 
 [workspace.dependencies]
-config = { path = ".config", package = "cosmium-config", version = "0.6.2" }
-engine = { path = "apps/engine", package = "cosmium-engine", version = "0.6.2" }
+config = { path = ".config", package = "cosmium-config", version = "0.7.0" }
+engine = { path = "apps/engine", package = "cosmium-engine", version = "0.7.0" }
 
 anyhow = "1.0"
 async-trait = "0.1"
