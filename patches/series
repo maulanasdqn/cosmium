@@ -38,3 +38,4 @@
 0038-expose-webgpu-adapter-on-software-gpu.patch
 0039-allow-webgpu-canvas-on-swiftshader-gl.patch
 0040-spoof-webgpu-preferred-canvas-format.patch
+0041-skip-canvas-noise-on-transparent-pixels.patch
