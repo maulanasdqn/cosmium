@@ -148,7 +148,7 @@ for p in "${probes[@]}"; do
 done
 js_probes+="]"
 
-sed -i.bak "s|__PROBES__|${js_probes}|" "${tmp}/probes.html"
+python3 -c 'import sys; p = sys.argv[1]; s = open(p).read(); open(p, "w").write(s.replace("__PROBES__", sys.argv[2], 1))' "${tmp}/probes.html" "${js_probes}"
 
 python3 - "${tmp}" > "${tmp}/port" << 'PYEOF' &
 import http.server, json, os, sys
