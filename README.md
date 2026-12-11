@@ -535,8 +535,8 @@ let flags = profile_to_flags(&profile);
 
 ## Status
 
-- The 41 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.0 ships the Linux x86_64 browser.
-- `scripts/test-fingerprint.sh` passes on the v0.7.0 browser with the `win11_rtx3060_en-us` profile on a host without a GPU.
+- The 41 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.1 ships the Linux x86_64 browser.
+- `scripts/test-fingerprint.sh` passes on the v0.7.1 browser with the `win11_rtx3060_en-us` profile on a host without a GPU.
 - `cargo test --workspace` passes, and `cargo clippy --workspace --all-targets -- -D warnings` is clean.
 - Code style: no comments, max 200 lines per `.rs` file (enforced by CI).
 
