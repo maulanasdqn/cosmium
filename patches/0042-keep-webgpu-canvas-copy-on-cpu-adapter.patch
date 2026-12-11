@@ -1,0 +1,64 @@
+# cosmium patch: 0042-keep-webgpu-canvas-copy-on-cpu-adapter
+# Authored: 2026-12-11
+# Chromium base: 158.0.8127.37
+#
+# Describe the detection vector this patch fixes:
+# - target file(s): third_party/blink/renderer/modules/webgpu/gpu_canvas_context.cc
+# - what changed: On a CPU (SwiftShader) WebGPU adapter, OnTextureTransferred
+#                 copies the current texture into the canvas resource provider
+#                 before the compositor takes it, and PaintRenderingResultsToSnapshot
+#                 keeps that provider while no swap buffer is current. A canvas in
+#                 the document then reads back its last frame with drawImage()
+#                 after onSubmittedWorkDone(). Before, SwiftShader resolved the
+#                 promise after a compositor frame, so drawImage() read an empty
+#                 new provider (0,0,0,0). A real GPU adapter is not changed.
+# - profile fields read: none
+# - test: a WebGPU canvas in document.body, cleared red, read with drawImage()
+#         two animation frames after onSubmittedWorkDone()
+#         (scripts/test-fingerprint.sh probe webgpu_canvas_render)
+#
+diff --git a/third_party/blink/renderer/modules/webgpu/gpu_canvas_context.cc b/third_party/blink/renderer/modules/webgpu/gpu_canvas_context.cc
+index 32daaf4..8525a39 100644
+--- a/third_party/blink/renderer/modules/webgpu/gpu_canvas_context.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_canvas_context.cc
+@@ -58,6 +58,12 @@ bool IsContextFormatSupported(V8GPUTextureFormat::Enum format) {
+   }
+ }
+ 
++bool IsCpuAdapter(const wgpu::Device& device) {
++  wgpu::AdapterInfo info;
++  device.GetAdapter().GetInfo(&info);
++  return info.adapterType == wgpu::AdapterType::CPU;
++}
++
+ }  // namespace
+ 
+ GPUCanvasContext::Factory::~Factory() = default;
+@@ -275,7 +281,10 @@ GPUCanvasContext::PaintRenderingResultsToSnapshot(
+     return resource_provider_ ? resource_provider_->Snapshot() : nullptr;
+   }
+ 
+-  if (resource_provider_.get() &&
++  const bool keep_presented_copy = swap_buffers_->Size().IsEmpty() &&
++                                   !device_->IsDestroyed() &&
++                                   IsCpuAdapter(device_->GetHandle());
++  if (resource_provider_.get() && !keep_presented_copy &&
+       resource_provider_.get()->Size() != swap_buffers_->Size()) {
+     resource_provider_.reset();
+     Host()->DiscardResources();
+@@ -845,6 +854,15 @@ void GPUCanvasContext::OnTextureTransferred() {
+   DCHECK(texture_);
+   DCHECK(swap_texture_);
+ 
++  if (texture_ && !texture_->IsDestroyed() && !device_->IsDestroyed() &&
++      IsCpuAdapter(device_->GetHandle()) &&
++      Host()->Size() == gfx::Size(texture_->GetHandle().GetWidth(),
++                                  texture_->GetHandle().GetHeight())) {
++    if (auto* provider = GetOrCreateCanvasNon2DResourceProvider()) {
++      CopyTextureToResourceProvider(texture_->GetHandle(), provider);
++    }
++  }
++
+   if (copy_to_swap_texture_required_ && texture_ && !texture_->IsDestroyed()) {
+     CopyToSwapTexture();
+     texture_->ClearBeforeDestroyCallback();
