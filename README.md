@@ -55,8 +55,8 @@ cosmium/
 │           └── presentation/cli/    clap parser + command handlers
 │
 ├── patches/                         Chromium C++ patches, applied in `series` order
-│   ├── series                       41 patches (0001–0041)
-│   ├── 0001-strip-navigator-webdriver.patch … 0041-skip-canvas-noise-on-transparent-pixels.patch
+│   ├── series                       42 patches (0001–0042)
+│   ├── 0001-strip-navigator-webdriver.patch … 0042-keep-webgpu-canvas-copy-on-cpu-adapter.patch
 │   └── design/                      early design notes
 │
 ├── profiles/                        coherent fingerprint specifications (JSON)
@@ -82,7 +82,7 @@ cosmium/
 
 ## Patches
 
-41 patches against Chromium `158.0.8127.37` (see `VERSION` and `patches/series`). Each patch header names the target files, the switches it reads, and the probe that tests it.
+42 patches against Chromium `158.0.8127.37` (see `VERSION` and `patches/series`). Each patch header names the target files, the switches it reads, and the probe that tests it.
 
 | # | Switch | Surface |
 |---|---|---|
@@ -127,6 +127,7 @@ cosmium/
 | 0039 | none | WebGPU canvas on a host without a GPU: the canvas texture is made, and the device is not destroyed |
 | 0040 | `--cosmium-webgpu-canvas-format` | `navigator.gpu.getPreferredCanvasFormat()` (`bgra8unorm` on Windows and macOS) |
 | 0041 | `--cosmium-canvas-seed` | Canvas noise leaves fully transparent pixels at `0,0,0,0`, like stock Chrome |
+| 0042 | none | A WebGPU canvas in the document reads back its last frame with `drawImage()` on a CPU adapter |
 
 The engine sends every switch from the profile. Run `cosmium profile flags <profile>` to see the exact list, or read `apps/engine/src/domain/runtime/flags/switches.rs`.
 
@@ -535,7 +536,7 @@ let flags = profile_to_flags(&profile);
 
 ## Status
 
-- The 41 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.1 ships the Linux x86_64 browser.
+- The 42 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.1 ships the Linux x86_64 browser.
 - `scripts/test-fingerprint.sh` passes on the v0.7.1 browser with the `win11_rtx3060_en-us` profile on a host without a GPU.
 - `cargo test --workspace` passes, and `cargo clippy --workspace --all-targets -- -D warnings` is clean.
 - Code style: no comments, max 200 lines per `.rs` file (enforced by CI).
