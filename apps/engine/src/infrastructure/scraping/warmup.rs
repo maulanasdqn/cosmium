@@ -116,15 +116,15 @@ async fn wait_for_cookie_rotation(page: &Page, initial: Option<&str>) {
     while start.elapsed() < COOKIE_BUDGET {
         tokio::time::sleep(COOKIE_POLL).await;
         let cookie = get_datadome_cookie_for_urls(page, explicit_urls.clone()).await;
-        if let Some(ref current) = cookie {
-            if *current != initial_val {
-                tracing::info!("bot-check cookie updated");
-                tokio::time::sleep(Duration::from_secs(2)).await;
-                return;
-            }
+        if let Some(ref current) = cookie
+            && *current != initial_val
+        {
+            tracing::info!("bot-check cookie updated");
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            return;
         }
         let elapsed = start.elapsed().as_secs();
-        if elapsed % 10 == 0 && elapsed > 0 {
+        if elapsed.is_multiple_of(10) && elapsed > 0 {
             tracing::debug!(elapsed, "waiting for bot-check cookie update");
         }
     }

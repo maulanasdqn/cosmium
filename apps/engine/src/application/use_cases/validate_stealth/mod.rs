@@ -46,10 +46,10 @@ impl ValidateStealth {
             .load(&input.profile)
             .await
             .with_context(|| format!("loading {}", input.profile.display()))?;
-        if input.geo_sync {
-            if let Some(tz) = crate::infrastructure::geo::exit_timezone(None).await {
-                profile.locale.timezone = tz;
-            }
+        if input.geo_sync
+            && let Some(tz) = crate::infrastructure::geo::exit_timezone(None).await
+        {
+            profile.locale.timezone = tz;
         }
 
         let mut flags = profile_to_flags(&profile);

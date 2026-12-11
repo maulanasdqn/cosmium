@@ -27,7 +27,7 @@ These are enforced by CI (`.github/workflows/ci.yml`) and lefthook (`lefthook.ym
    - `unwrap`, `expect`, `panic`, and indexing are allowed in tests (`clippy.toml`).
 4. **`unsafe` is forbidden** (`unsafe_code = "forbid"`).
 5. **Modules use `mod.rs`** (`self_named_module_files`). Do not use `foo.rs` next to `foo/`.
-6. **MSRV is 1.85, edition 2024** (`rust-toolchain.toml`, `clippy.toml`).
+6. **MSRV is 1.91, edition 2024** (`rust-toolchain.toml`, `clippy.toml`).
 
 ## Commands
 

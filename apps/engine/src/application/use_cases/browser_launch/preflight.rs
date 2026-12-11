@@ -42,14 +42,13 @@ pub(super) async fn validate_proxy(
     for mismatch in &check.mismatches {
         tracing::warn!(proxy = %label, "{mismatch}");
     }
-    if guard.policy == ProxyPolicy::Block {
-        if let Some(mismatch) = check
+    if guard.policy == ProxyPolicy::Block
+        && let Some(mismatch) = check
             .mismatches
             .iter()
             .find(|m| ExitMismatch::is_blocking(m))
-        {
-            bail!("proxy policy block stopped the launch: {mismatch}");
-        }
+    {
+        bail!("proxy policy block stopped the launch: {mismatch}");
     }
     Ok(())
 }

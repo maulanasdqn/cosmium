@@ -10,7 +10,7 @@ pub(crate) fn hardware_concurrency(p: &Profile) -> Vec<Diagnostic> {
             "must be >= 2; single-core devices barely exist on real Chrome",
         ));
     }
-    if n % 2 != 0 {
+    if !n.is_multiple_of(2) {
         out.push(Diagnostic::warn(
             "hardware.hardware_concurrency",
             format!("{n} is odd — most real CPUs report even core counts"),

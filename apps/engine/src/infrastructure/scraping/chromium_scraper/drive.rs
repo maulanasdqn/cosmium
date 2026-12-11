@@ -41,10 +41,10 @@ impl ChromiumScraper {
         if known_protected {
             tracing::info!("host previously challenged, warming up first");
             warmup::warmup_homepage(page, &request.url).await;
-            if request.wait_for_api.is_none() {
-                if let Some(scraped) = fetch_bypass(page, request).await {
-                    return scraped;
-                }
+            if request.wait_for_api.is_none()
+                && let Some(scraped) = fetch_bypass(page, request).await
+            {
+                return scraped;
             }
         }
 
@@ -60,10 +60,10 @@ impl ChromiumScraper {
         let mut html = loaded.html;
 
         let mut script_results = workflow::run(page, &request.workflow).await;
-        if !request.workflow.is_empty() {
-            if let Ok(content) = page.content().await {
-                html = content;
-            }
+        if !request.workflow.is_empty()
+            && let Ok(content) = page.content().await
+        {
+            html = content;
         }
 
         if let Some(capture) = api_capture {

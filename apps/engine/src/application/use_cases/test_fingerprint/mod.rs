@@ -45,10 +45,10 @@ impl TestFingerprint {
     }
 
     pub async fn execute(&self, mut input: TestFingerprintInput) -> Result<TestFingerprintOutput> {
-        if input.geo_sync {
-            if let Some(tz) = crate::infrastructure::geo::exit_timezone(None).await {
-                input.profile.locale.timezone = tz;
-            }
+        if input.geo_sync
+            && let Some(tz) = crate::infrastructure::geo::exit_timezone(None).await
+        {
+            input.profile.locale.timezone = tz;
         }
         let probes = probe::for_profile(&input.profile);
         let temp = tempfile::tempdir()?;
