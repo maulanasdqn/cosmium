@@ -327,6 +327,12 @@ How it stays trustworthy:
 
 Each release attaches the patched browser for Linux x86_64 as `cosmium-browser-linux-x86_64.tar.gz`, with a `.sha256` file. The prerelease `chromium-<tag>` keeps the newest build for that Chromium tag.
 
+To attach the newest build to a release, run the `copy browser` workflow with the release tag. It copies the tarball from the prerelease, checks the sha256, and starts the detection report:
+
+```sh
+gh workflow run copy-browser.yml -f tag=v0.7.2
+```
+
 ```bash
 curl -LO https://github.com/maulanasdqn/cosmium/releases/latest/download/cosmium-browser-linux-x86_64.tar.gz
 tar xzf cosmium-browser-linux-x86_64.tar.gz
