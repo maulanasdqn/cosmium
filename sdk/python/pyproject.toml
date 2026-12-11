@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cosmium"
-version = "0.7.1"
+version = "0.7.2"
 description = "Python client for the Cosmium stealth browser server"
 readme = "README.md"
 requires-python = ">=3.10"
