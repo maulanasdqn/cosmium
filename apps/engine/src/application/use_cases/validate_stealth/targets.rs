@@ -1,11 +1,36 @@
 use crate::domain::scraping::validation::{ValidationTarget, Verdict};
 
+use super::verdicts::{evaluate_browserscan, evaluate_sannysoft};
+
 pub fn builtin_targets(bot_check_url: Option<&str>) -> Vec<ValidationTarget> {
-    let mut out = vec![creepjs(), pixelscan(), browserleaks()];
+    let mut out = vec![
+        creepjs(),
+        pixelscan(),
+        browserleaks(),
+        site(
+            "sannysoft",
+            "https://bot.sannysoft.com/",
+            include_str!("extractors/sannysoft.js"),
+        ),
+        site(
+            "browserscan",
+            "https://www.browserscan.net/bot-detection",
+            include_str!("extractors/browserscan.js"),
+        ),
+    ];
     if let Some(url) = bot_check_url {
         out.push(bot_check(url));
     }
     out
+}
+
+fn site(name: &str, url: &str, extractor: &str) -> ValidationTarget {
+    ValidationTarget {
+        name: name.into(),
+        url: url.into(),
+        wait_ms: 0,
+        extractor: extractor.into(),
+    }
 }
 
 fn creepjs() -> ValidationTarget {
@@ -50,6 +75,8 @@ pub fn evaluate(target_name: &str, raw: &str) -> (Verdict, String) {
         "pixelscan" => evaluate_pixelscan(raw),
         "browserleaks" => evaluate_browserleaks(raw),
         "botcheck" => evaluate_botcheck(raw),
+        "sannysoft" => evaluate_sannysoft(raw),
+        "browserscan" => evaluate_browserscan(raw),
         _ => (Verdict::Warn, "unknown target".into()),
     }
 }

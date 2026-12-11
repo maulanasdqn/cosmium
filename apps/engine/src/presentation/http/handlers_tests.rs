@@ -77,6 +77,7 @@ pub async fn stealth(
         targets: builtin_targets(req.bot_check_url.as_deref()),
         headful: false,
         geo_sync: req.geo_sync,
+        extra_flags: Vec::new(),
     })
     .await
     .map_err(internal)?;

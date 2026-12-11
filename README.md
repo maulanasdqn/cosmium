@@ -406,6 +406,42 @@ cosmium test fingerprint \
 
 The probes cover navigator values, client hints and their request header, WebGL, WebGPU, screen, time zone, audio, voices and media devices. Each expected value comes from the profile, so a failure names the patch that is broken.
 
+### Detection sites
+
+`cosmium test stealth` opens public detection sites with a profile and grades each one:
+
+| Site | Pass when |
+|---|---|
+| CreepJS | headless 0% and stealth 0% (warn at like-headless 50% or more) |
+| Pixelscan | "Your Browser Fingerprint is consistent" |
+| BrowserLeaks JavaScript | more than 5 properties read |
+| bot.sannysoft.com | no failed row and at least 20 passed rows |
+| BrowserScan bot detection | the result is "Normal" and every check is "Normal" |
+
+Add `--flag <switch>` (repeatable) for host switches, for example the SwiftShader switches on a host without a GPU, and `--bot-check-url <url>` for one more site.
+
+`scripts/detection-report.sh BROWSER OUT_DIR [PROFILE ...]` runs every profile (or the ones you name) and writes `OUT_DIR/report.md` plus the raw JSON for each profile. It reads `COSMIUM_CLI`, `DETECTION_FLAGS` (host switches) and `HOST_LABEL`. It runs headful when `DISPLAY` is set.
+
+The `detection report` workflow runs the script on a GitHub runner without a GPU, under Xvfb, after each release. It attaches `detection-report-linux-nogpu.md` to the release. When the browser tarball is uploaded after the release, run the workflow by hand with the tag.
+
+**Latest results** (2026-12-10, Chromium `158.0.8127.37` with patches 0001–0040, a RunPod CPU host without a GPU, SwiftShader, headful under Xvfb, no proxy):
+
+| Profile | CreepJS | Pixelscan | BrowserLeaks | Sannysoft | BrowserScan |
+|---|---|---|---|---|---|
+| linux_rx580_en-us | warn | FAIL | pass | pass | pass |
+| macos_m2_en-us | pass | FAIL | pass | pass | pass |
+| macos_m3_pro_en-us | pass | FAIL | pass | pass | pass |
+| win10_intel_uhd_en-us | pass | FAIL | pass | pass | pass |
+| win11_gtx1660_en-gb | pass | FAIL | pass | pass | pass |
+| win11_rtx3060_en-us | pass | FAIL | pass | pass | pass |
+| win11_rtx4070_ja-jp | pass | FAIL | pass | pass | pass |
+| win11_rx6700_de-de | pass | FAIL | pass | pass | pass |
+
+- CreepJS: headless 0% and stealth 0% for every profile. Like-headless is 38%, and 50% for the Linux profile, which gives the warning.
+- Pixelscan: "inconsistent", because of "Timezone spoofed" and "Masking detected". The test host had no proxy, so the exit IP was in a different timezone than the profile. Pixelscan also says "No automated behavior detected". Run with a proxy in the profile region and `--geo-sync` to test the timezone part ([#46](https://github.com/maulanasdqn/cosmium/issues/46)).
+- Sannysoft: 30 or 31 rows pass and none fail. 4 profiles warn on `TRANSPARENT_PIXEL`.
+- BrowserScan: "Normal" for all 15 checks.
+
 ### Profile → flags mapping
 
 `profile_to_flags()` maps a profile to the Chromium switches (tests in `apps/engine/src/domain/runtime/flags/`). Print the list for one profile:

@@ -42,6 +42,8 @@ pub struct StealthArgs {
     pub json: bool,
     #[arg(long)]
     pub geo_sync: bool,
+    #[arg(long = "flag", allow_hyphen_values = true)]
+    pub flags: Vec<String>,
 }
 
 pub async fn execute(cmd: TestCmd, state: &CliState) -> Result<()> {
@@ -108,6 +110,7 @@ async fn run_stealth(args: StealthArgs, state: &CliState) -> Result<()> {
             targets,
             headful: args.headful,
             geo_sync: args.geo_sync,
+            extra_flags: args.flags,
         })
         .await?;
 
