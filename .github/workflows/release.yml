@@ -24,11 +24,12 @@ jobs:
             target: x86_64-unknown-linux-gnu
             name: cosmium-linux-x86_64
             ext: ""
+            zig: true
           - os: ubuntu-latest
             target: aarch64-unknown-linux-gnu
             name: cosmium-linux-aarch64
             ext: ""
-            cross: true
+            zig: true
           - os: macos-latest
             target: aarch64-apple-darwin
             name: cosmium-macos-aarch64
@@ -52,18 +53,29 @@ jobs:
         with:
           shared-key: release-${{ matrix.target }}
 
-      - name: Install cross-compile toolchain (aarch64 linux)
-        if: matrix.cross == true
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
+      - uses: mlugg/setup-zig@v1
+        if: matrix.zig == true
+        with:
+          version: 0.13.0
+
+      - uses: taiki-e/install-action@v2
+        if: matrix.zig == true
+        with:
+          tool: cargo-zigbuild@0.19.8
 
       - name: Build
         shell: bash
-        env:
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
         run: |
-          cargo build --release --locked --target ${{ matrix.target }} -p cosmium-cli
+          if [ "${{ matrix.zig }}" = "true" ]; then
+            cargo zigbuild --release --locked --target ${{ matrix.target }}.2.31 -p cosmium-cli
+          else
+            cargo build --release --locked --target ${{ matrix.target }} -p cosmium-cli
+          fi
+
+      - name: Check glibc version
+        if: matrix.zig == true
+        run: |
+          readelf -V target/${{ matrix.target }}/release/cosmium | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
 
       - name: Stage binary
         shell: bash
