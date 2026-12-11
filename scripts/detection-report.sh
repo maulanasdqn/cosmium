@@ -34,10 +34,16 @@ if [[ -n "${DISPLAY:-}" ]]; then
 fi
 
 mkdir -p "${OUT}"
+completed=0
 for p in "${profiles[@]}"; do
   log_info "Running detection sites with ${p}"
-  "${cosmium_cli[@]}" test stealth --profile "${p}" --binary "${BIN}" --json \
-    ${headful[@]+"${headful[@]}"} ${flag_args[@]+"${flag_args[@]}"} > "${OUT}/${p}.json" 2> "${OUT}/${p}.log" || true
+  if "${cosmium_cli[@]}" test stealth --profile "${p}" --binary "${BIN}" --json \
+    ${headful[@]+"${headful[@]}"} ${flag_args[@]+"${flag_args[@]}"} > "${OUT}/${p}.json" 2> "${OUT}/${p}.log"; then
+    completed=$((completed + 1))
+  else
+    log_warn "The run with ${p} failed. Last lines of ${OUT}/${p}.log:"
+    tail -n 5 "${OUT}/${p}.log" >&2 || true
+  fi
 done
 
 browser_version="$("${BIN}" --version 2>/dev/null || echo unknown)"
@@ -76,3 +82,7 @@ lines += ["", "| Profile | Site | Result | Detail |", "|---|---|---|---|", *deta
 print("\n".join(lines))
 PY
 log_ok "Wrote ${OUT}/report.md"
+if [[ ${completed} -eq 0 ]]; then
+  log_error "No profile run completed. Check COSMIUM_CLI and the logs in ${OUT}."
+  exit 1
+fi

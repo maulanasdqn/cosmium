@@ -51,7 +51,7 @@ jobs:
           tar -xzf /tmp/cosmium-browser-linux-x86_64.tar.gz -C /opt/cosmium/browser
           tar -xzf /tmp/cosmium-linux-x86_64.tar.gz -C /opt/cosmium/cli
           echo "browser=$(find /opt/cosmium/browser -name chrome -type f | head -1)" >> "$GITHUB_OUTPUT"
-          echo "cli=$(find /opt/cosmium/cli -name cosmium -type f | head -1)" >> "$GITHUB_OUTPUT"
+          echo "cli=$(find /opt/cosmium/cli -name 'cosmium*' -type f | head -1)" >> "$GITHUB_OUTPUT"
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: run the detection sites
         if: steps.download.outputs.ready == 'true'
