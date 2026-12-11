@@ -17,6 +17,6 @@ pub use page::{PageCookie, ScrapedPage};
 pub use port::{BrowserSession, CdpEndpoint, PageScraper};
 pub use proxy_guard::{ProxyGuard, ProxyPolicy};
 pub use proxy_pool::{ProxyPoolConfig, RotationStrategy};
-pub use request::{ProxyConfig, ScrapeRequest};
+pub use request::{ProxyConfig, ScrapeRequest, is_wireguard_url};
 pub use session::SessionInfo;
 pub use workflow::WorkflowStep;

@@ -42,6 +42,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 axum = "0.8"
 base64 = "0.22"
+wgproxyrs = "0.3"
+smoltcp = { version = "0.14", default-features = false, features = ["std", "medium-ip", "proto-ipv4", "socket-tcp", "socket-udp"] }
 chromiumoxide = "0.9"
 futures-util = "0.3"
 rand = "0.9"

@@ -3,7 +3,7 @@ mod preflight;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 
 use crate::application::use_cases::stealth_config::build_stealth_config;
 use crate::domain::profile::Profile;
@@ -40,10 +40,10 @@ pub async fn start_browser(
     proxy: Option<&ProxyConfig>,
 ) -> Result<StartedBrowser> {
     let proxy_url = proxy.map(|p| p.url.as_str());
-    if opts.geo_sync {
-        if let Some(tz) = crate::infrastructure::geo::exit_timezone(proxy_url).await {
-            profile.locale.timezone = tz;
-        }
+    if opts.geo_sync
+        && let Some(tz) = crate::infrastructure::geo::exit_timezone(proxy_url).await
+    {
+        profile.locale.timezone = tz;
     }
     preflight::validate_proxy(opts.proxy_guard, proxy_url, &profile.locale).await?;
 
@@ -54,6 +54,10 @@ pub async fn start_browser(
     };
     match (&forwarder, proxy) {
         (Some(fwd), _) => flags.push(fwd.chrome_flag()),
+        (None, Some(p)) if p.is_wireguard() => bail!(
+            "the WireGuard tunnel for {} failed to start; read the log for the cause, then check the config file",
+            p.url
+        ),
         (None, Some(p)) => flags.push(format!("--proxy-server={}", p.url)),
         (None, None) => {}
     }
