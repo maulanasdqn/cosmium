@@ -69,6 +69,7 @@
     "webgpu_adapter": {
       "vendor": "amd",
       "architecture": "rdna-2",
+      "canvas_format": "bgra8unorm",
       "device": "rx-6700-xt",
       "subgroup_min_size": 32,
       "subgroup_max_size": 64,

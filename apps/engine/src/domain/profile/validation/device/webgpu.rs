@@ -1,44 +1,9 @@
 use crate::domain::profile::Profile;
 use crate::domain::profile::validation::Diagnostic;
 
-const KNOWN_LIMITS: [&str; 36] = [
-    "maxTextureDimension1D",
-    "maxTextureDimension2D",
-    "maxTextureDimension3D",
-    "maxTextureArrayLayers",
-    "maxBindGroups",
-    "maxBindGroupsPlusVertexBuffers",
-    "maxBindingsPerBindGroup",
-    "maxDynamicUniformBuffersPerPipelineLayout",
-    "maxDynamicStorageBuffersPerPipelineLayout",
-    "maxSampledTexturesPerShaderStage",
-    "maxSamplersPerShaderStage",
-    "maxStorageBuffersPerShaderStage",
-    "maxStorageTexturesPerShaderStage",
-    "maxUniformBuffersPerShaderStage",
-    "maxUniformBufferBindingSize",
-    "maxStorageBufferBindingSize",
-    "minUniformBufferOffsetAlignment",
-    "minStorageBufferOffsetAlignment",
-    "maxVertexBuffers",
-    "maxBufferSize",
-    "maxVertexAttributes",
-    "maxVertexBufferArrayStride",
-    "maxInterStageShaderVariables",
-    "maxColorAttachments",
-    "maxColorAttachmentBytesPerSample",
-    "maxComputeWorkgroupStorageSize",
-    "maxComputeInvocationsPerWorkgroup",
-    "maxComputeWorkgroupSizeX",
-    "maxComputeWorkgroupSizeY",
-    "maxComputeWorkgroupSizeZ",
-    "maxComputeWorkgroupsPerDimension",
-    "maxStorageBuffersInFragmentStage",
-    "maxStorageTexturesInFragmentStage",
-    "maxStorageBuffersInVertexStage",
-    "maxStorageTexturesInVertexStage",
-    "maxImmediateSize",
-];
+use super::webgpu_limits::KNOWN_LIMITS;
+
+const CANVAS_FORMATS: [&str; 2] = ["bgra8unorm", "rgba8unorm"];
 
 pub(crate) fn webgpu_matches_webgl(p: &Profile) -> Vec<Diagnostic> {
     let Some(adapter) = &p.gpu.webgpu_adapter else {
@@ -80,6 +45,23 @@ pub(crate) fn webgpu_matches_webgl(p: &Profile) -> Vec<Diagnostic> {
             ),
         ));
     }
+    match adapter.canvas_format.as_deref() {
+        Some(format) if !CANVAS_FORMATS.contains(&format) => out.push(Diagnostic::err(
+            "gpu.webgpu_adapter.canvas_format",
+            format!("canvas_format '{format}' must be bgra8unorm or rgba8unorm"),
+        )),
+        None if !matches!(
+            p.identity.client_hints.platform.as_str(),
+            "Linux" | "Android"
+        ) =>
+        {
+            out.push(Diagnostic::warn(
+                "gpu.webgpu_adapter.canvas_format",
+                "Chrome on Windows and macOS prefers bgra8unorm; without canvas_format a Linux host shows rgba8unorm",
+            ));
+        }
+        _ => {}
+    }
     for name in adapter.limits.keys() {
         if !KNOWN_LIMITS.contains(&name.as_str()) {
             out.push(Diagnostic::err(
@@ -110,6 +92,7 @@ mod tests {
             limits: indexmap::IndexMap::new(),
             excluded_features: Vec::new(),
             extra_features: Vec::new(),
+            canvas_format: Some("bgra8unorm".to_owned()),
         });
         p
     }
@@ -147,6 +130,27 @@ mod tests {
             diags
                 .iter()
                 .any(|d| d.field == "gpu.webgpu_adapter" && d.message.contains("Linux"))
+        );
+    }
+
+    #[test]
+    fn checks_canvas_format() {
+        let mut p = with_adapter("nvidia", Some(32), Some(32));
+        if let Some(a) = p.gpu.webgpu_adapter.as_mut() {
+            a.canvas_format = Some("bgra8".to_owned());
+        }
+        assert!(
+            webgpu_matches_webgl(&p)
+                .iter()
+                .any(|d| d.field == "gpu.webgpu_adapter.canvas_format")
+        );
+        if let Some(a) = p.gpu.webgpu_adapter.as_mut() {
+            a.canvas_format = None;
+        }
+        assert!(
+            webgpu_matches_webgl(&p)
+                .iter()
+                .any(|d| d.field == "gpu.webgpu_adapter.canvas_format")
         );
     }
 

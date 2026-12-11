@@ -1,0 +1,33 @@
+# cosmium patch: 0039-allow-webgpu-canvas-on-swiftshader-gl
+# Authored: 2026-12-10
+# Chromium base: 158.0.8127.37
+#
+# Describe the detection vector this patch fixes:
+# - target file(s): gpu/command_buffer/service/shared_image/
+#                   gl_texture_image_backing_factory.cc
+# - what changed: On a host without a GPU (ANGLE on SwiftShader, Vulkan
+#                 off), no SharedImage backing accepted the WebGPU usages, so
+#                 the canvas texture was never made. The GPU process stopped
+#                 the renderer's channel, and the page saw "A valid external
+#                 Instance reference no longer exists" and a destroyed device.
+#                 GLTextureImageBackingFactory now also accepts the WebGPU
+#                 usages when ANGLE runs on SwiftShader. The CPU adapter uses
+#                 the Skia fallback, so it needs only a Skia-readable backing.
+# - profile fields read: none
+# - test: webgpu_canvas_render in scripts/test-fingerprint.sh (headless)
+#
+diff --git a/gpu/command_buffer/service/shared_image/gl_texture_image_backing_factory.cc b/gpu/command_buffer/service/shared_image/gl_texture_image_backing_factory.cc
+index 6803b04246..bd989744fc 100644
+--- a/gpu/command_buffer/service/shared_image/gl_texture_image_backing_factory.cc
++++ b/gpu/command_buffer/service/shared_image/gl_texture_image_backing_factory.cc
+@@ -168,7 +168,9 @@ bool GLTextureImageBackingFactory::IsSupported(
+ #endif
+     if (gr_context_type != GrContextType::kGL ||
+         gl::GetGLImplementation() != gl::kGLImplementationEGLANGLE ||
+-        gl::GetANGLEImplementation() != gl::ANGLEImplementation::kOpenGL) {
++        (gl::GetANGLEImplementation() != gl::ANGLEImplementation::kOpenGL &&
++         gl::GetANGLEImplementation() !=
++             gl::ANGLEImplementation::kSwiftShader)) {
+       return false;
+     }
+ #else

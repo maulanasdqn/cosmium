@@ -49,18 +49,29 @@ probes=(
   "webgpu_vendor|adapter.info.vendor matches profile|(await navigator.gpu.requestAdapter()).info.vendor|^\${gpu.webgpu_adapter.vendor}$"
   "webgpu_tex2d|adapter.limits.maxTextureDimension2D matches profile|String((await navigator.gpu.requestAdapter()).limits.maxTextureDimension2D)|^\${gpu.webgpu_adapter.limits.maxTextureDimension2D}$"
   "webgpu_invocations|adapter.limits.maxComputeInvocationsPerWorkgroup matches profile|String((await navigator.gpu.requestAdapter()).limits.maxComputeInvocationsPerWorkgroup)|^\${gpu.webgpu_adapter.limits.maxComputeInvocationsPerWorkgroup}$"
-  "webgpu_no_astc|adapter.features hides texture-compression-astc|String((await navigator.gpu.requestAdapter()).features.has('texture-compression-astc'))|^false$"
+  "webgpu_astc|adapter.features shows texture-compression-astc only when the profile does|String((await navigator.gpu.requestAdapter()).features.has('texture-compression-astc'))|^\${webgpu_astc_shown}$"
   "webgpu_no_experimental|adapter.features has no chromium-experimental features|String([...(await navigator.gpu.requestAdapter()).features].some(f => f.startsWith('chromium-experimental')))|^false$"
   "webgpu_feature_count|adapter.features size|String((await navigator.gpu.requestAdapter()).features.size)|^[0-9]+$"
   "webgpu_device|requestDevice() accepts the profile limit and an extra feature|(async () => { const a = await navigator.gpu.requestAdapter(); const d = await a.requestDevice({requiredLimits: {maxTextureDimension2D: a.limits.maxTextureDimension2D}, requiredFeatures: [...a.features]}); return d.limits.maxTextureDimension2D + ',' + d.features.size; })()|^\${gpu.webgpu_adapter.limits.maxTextureDimension2D},[0-9]+$"
   "webgpu_limit_error|requestDevice() above the profile limit gives the Dawn error|(async () => { const a = await navigator.gpu.requestAdapter(); try { await a.requestDevice({requiredLimits: {maxBufferSize: a.limits.maxBufferSize * 2}}); return 'resolved'; } catch (e) { return e.name + ': ' + e.message.split(String.fromCharCode(10))[0]; } })()|^OperationError: Failed to execute 'requestDevice' on 'GPUAdapter': Required limit \\([0-9]+\\) is greater than the supported limit \\(\${gpu.webgpu_adapter.limits.maxBufferSize}\\)\\.$"
   "webgpu_features_compile|every shown shader feature compiles|(async () => { const tests = {'shader-f16': 'enable f16; @compute @workgroup_size(1) fn main() { let h: f16 = 1.0h; }', 'dual-source-blending': 'enable dual_source_blending; @fragment fn main() -> @location(0) @blend_src(0) vec4f { return vec4f(1.0); }', 'primitive-index': 'enable primitive_index; @fragment fn main(@builtin(primitive_index) i: u32) -> @location(0) vec4f { return vec4f(f32(i)); }'}; const bad = []; for (const [f, code] of Object.entries(tests)) { const a = await navigator.gpu.requestAdapter(); if (!a.features.has(f)) { continue; } const d = await a.requestDevice({requiredFeatures: [f]}); const info = await d.createShaderModule({code}).getCompilationInfo(); if (info.messages.some(m => m.type === 'error')) { bad.push(f); } d.destroy(); } return bad.length ? 'fails: ' + bad.join(',') : 'ok'; })()|^ok$"
   "webgpu_force_fallback|forceFallbackAdapter returns null|String(await navigator.gpu.requestAdapter({forceFallbackAdapter: true}))|^null$"
+  "webgpu_canvas_format|getPreferredCanvasFormat() matches profile|navigator.gpu.getPreferredCanvasFormat()|^\${gpu.webgpu_adapter.canvas_format}$"
+  "webgpu_canvas_render|a WebGPU canvas renders red and drawImage reads it back|(async () => { const d = await (await navigator.gpu.requestAdapter()).requestDevice(); const c = document.createElement('canvas'); c.width = 16; c.height = 16; const ctx = c.getContext('webgpu'); ctx.configure({device: d, format: navigator.gpu.getPreferredCanvasFormat(), alphaMode: 'opaque'}); const e = d.createCommandEncoder(); e.beginRenderPass({colorAttachments: [{view: ctx.getCurrentTexture().createView(), loadOp: 'clear', clearValue: [1, 0, 0, 1], storeOp: 'store'}]}).end(); d.queue.submit([e.finish()]); await d.queue.onSubmittedWorkDone(); const g = document.createElement('canvas').getContext('2d'); g.drawImage(c, 0, 0); return Array.from(g.getImageData(8, 8, 1, 1).data).join(','); })()|^25[0-5],[0-5],[0-5],255$"
+  "webgpu_compute_ms|time of a fixed compute pass in ms|(async () => { const d = await (await navigator.gpu.requestAdapter()).requestDevice(); const m = d.createShaderModule({code: '@group(0) @binding(0) var<storage, read_write> o: array<f32>; @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) { var x = f32(g.x); for (var i = 0u; i < 2000u; i++) { x = floor(fma(x, 1.0001, 0.5)); } o[g.x] = x; }'}); const b = d.createBuffer({size: 65536 * 4, usage: GPUBufferUsage.STORAGE}); const p = d.createComputePipeline({layout: 'auto', compute: {module: m}}); const bg = d.createBindGroup({layout: p.getBindGroupLayout(0), entries: [{binding: 0, resource: {buffer: b}}]}); const run = async () => { const e = d.createCommandEncoder(); const c = e.beginComputePass(); c.setPipeline(p); c.setBindGroup(0, bg); c.dispatchWorkgroups(1024); c.end(); const t = performance.now(); d.queue.submit([e.finish()]); await d.queue.onSubmittedWorkDone(); return performance.now() - t; }; await run(); return String(Math.round(await run())); })()|^[0-9]+$"
 )
 
 regex_escape() {
   printf '%s' "$1" | sed 's/[][\\.^$*+?(){}|]/\\&/g'
 }
+
+if [[ "$(jq -r '.gpu.webgpu_adapter == null' "${PROFILE}")" == true ]]; then
+  kept=()
+  for p in "${probes[@]}"; do
+    [[ "${p}" == webgpu_* ]] || kept+=("${p}")
+  done
+  probes=("${kept[@]}" "webgpu_null|requestAdapter() returns null when the profile has no adapter|String(await navigator.gpu.requestAdapter())|^null$")
+fi
 
 resolve_mode() {
   local mode="$1"
@@ -69,6 +80,9 @@ resolve_mode() {
   langs_json=$(jq -c '.locale.languages' "${PROFILE}")
   [[ "${mode}" == pattern ]] && langs_json=$(regex_escape "${langs_json}")
   expr="${expr//\$\{identity_languages_json\}/${langs_json}}"
+  local astc_shown
+  astc_shown=$(jq -r '((.gpu.webgpu_adapter.excluded_features // []) | index("texture-compression-astc")) == null' "${PROFILE}")
+  expr="${expr//\$\{webgpu_astc_shown\}/${astc_shown}}"
 
   while [[ "${expr}" =~ \$\{([A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*)\} ]]; do
     local path="${BASH_REMATCH[1]}"

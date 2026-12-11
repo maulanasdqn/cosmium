@@ -5,6 +5,7 @@ mod platform;
 mod screen;
 mod touch;
 mod webgpu;
+mod webgpu_limits;
 
 pub(super) use canvas::canvas_noise_seed;
 pub(super) use gpu::{gpu_vendor_matches_platform, webgl_renderer};
