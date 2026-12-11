@@ -1,0 +1,28 @@
+# cosmium patch: 0041-skip-canvas-noise-on-transparent-pixels
+# Authored: 2026-12-11
+# Chromium base: 158.0.8127.37
+#
+# Describe the detection vector this patch fixes:
+# - target file(s): third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h
+# - what changed: The canvas noise from patch 0019 skips pixels whose alpha
+#                 is 0. Stock Chrome reads a fully transparent pixel back as
+#                 0,0,0,0; the noise made R, G and B non-zero, which
+#                 bot.sannysoft.com (TRANSPARENT_PIXEL) and others detect.
+# - profile fields read: canvas.seed (through --cosmium-canvas-seed)
+# - test: document.createElement('canvas').getContext('2d')
+#           .getImageData(0, 0, 16, 16).data is all zero
+#         (scripts/test-fingerprint.sh probe canvas_transparent)
+#
+diff --git a/third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h b/third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h
+index e282108e35..79f4f5c061 100644
+--- a/third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h
++++ b/third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h
+@@ -92,6 +92,8 @@ inline void ApplyCanvasNoise(void* pixels, int width, int height,
+     uint8_t* row = data + y * row_bytes;
+     for (int x = 0; x < width; ++x) {
+       uint8_t* pixel = row + x * bpp;
++      if (pixel[3] == 0)
++        continue;
+       // Cosmium: Apply noise to R, G, B (channels 0, 1, 2); skip alpha.
+       for (uint32_t c = 0; c < 3; ++c) {
+         int8_t delta = ComputeNoiseDelta(seed, x, y, c);
