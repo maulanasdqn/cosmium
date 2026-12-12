@@ -55,8 +55,8 @@ cosmium/
 │           └── presentation/cli/    clap parser + command handlers
 │
 ├── patches/                         Chromium C++ patches, applied in `series` order
-│   ├── series                       43 patches (0001–0043)
-│   ├── 0001-strip-navigator-webdriver.patch … 0043-make-canvas-noise-match-chromium-output.patch
+│   ├── series                       44 patches (0001–0044)
+│   ├── 0001-strip-navigator-webdriver.patch … 0044-move-canvas-noise-along-edge-coverage.patch
 │   └── design/                      early design notes
 │
 ├── profiles/                        coherent fingerprint specifications (JSON)
@@ -82,7 +82,7 @@ cosmium/
 
 ## Patches
 
-43 patches against Chromium `158.0.8127.37` (see `VERSION` and `patches/series`). Each patch header names the target files, the switches it reads, and the probe that tests it.
+44 patches against Chromium `158.0.8127.37` (see `VERSION` and `patches/series`). Each patch header names the target files, the switches it reads, and the probe that tests it.
 
 | # | Switch | Surface |
 |---|---|---|
@@ -129,6 +129,7 @@ cosmium/
 | 0041 | `--cosmium-canvas-seed` | Canvas noise leaves fully transparent pixels at `0,0,0,0`, like stock Chrome |
 | 0042 | none | A WebGPU canvas in the document reads back its last frame with `drawImage()` on a CPU adapter |
 | 0043 | `--cosmium-canvas-seed` | Canvas noise changes only anti-aliased edge pixels, by 1 on one channel. Solid fills, pure colors and translucent pixels stay exact, and a pixel reads the same through each rectangle |
+| 0044 | `--cosmium-canvas-seed` | Canvas noise moves an edge pixel one step toward one of its two edge neighbors, so gray text stays gray and colored text keeps its color line. The hash uses the pixel and its 4 neighbors, not the position, so the same drawing gets the same noise at each position |
 
 The engine sends every switch from the profile. Run `cosmium profile flags <profile>` to see the exact list, or read `apps/engine/src/domain/runtime/flags/switches.rs`.
 
@@ -554,7 +555,7 @@ let flags = profile_to_flags(&profile);
 
 ## Status
 
-- The 43 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.3 ships the Linux x86_64 browser.
+- The 44 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.3 ships the Linux x86_64 browser.
 - `scripts/test-fingerprint.sh` passes on the v0.7.3 browser with the `win11_rtx3060_en-us` profile on a host without a GPU.
 - `cargo test --workspace` passes, and `cargo clippy --workspace --all-targets -- -D warnings` is clean.
 - Code style: no comments, max 200 lines per `.rs` file (enforced by CI).
