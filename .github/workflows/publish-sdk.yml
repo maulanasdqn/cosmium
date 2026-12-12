@@ -44,7 +44,7 @@ jobs:
       contents: read
       id-token: write
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,9 +56,9 @@ jobs:
       - name: publish the package
         working-directory: sdk/node
         run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
+          if [ -z "$NPM_TOKEN" ]; then
             echo "The NPM_TOKEN secret is not set. Add it, then run this workflow by hand with the tag." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           npm test
-          npm publish --provenance --access public
+          NODE_AUTH_TOKEN="$NPM_TOKEN" npm publish --provenance --access public
