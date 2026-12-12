@@ -4,6 +4,7 @@ members = [
     "apps/cli",
     "apps/engine",
     ".config",
+    "sdk/rust",
 ]
 
 [workspace.package]

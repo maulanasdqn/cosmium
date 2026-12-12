@@ -256,14 +256,15 @@ page = browser.contexts[0].new_page()
 - Each session has its own data dir, so two sessions with the same profile do not share cookies.
 - `COSMIUM_MAX_SESSIONS` (default 4) limits open sessions; one more gives `429`. A session closes `COSMIUM_SESSION_TTL_SECS` (default 1800) after it opens, and all sessions close when the server stops.
 
-The Python SDK (`sdk/python`) and the Node SDK (`sdk/node`) wrap these routes and the scrape API. Each SDK README has examples.
+The Python SDK (`sdk/python`), the Node SDK (`sdk/node`) and the Rust client (`sdk/rust`) wrap these routes and the scrape API. Each SDK README has examples.
 
 ```bash
 pip install cosmium
 npm install @psudevteam/cosmium
+cargo add cosmium-client
 ```
 
-The `publish sdk` workflow publishes both SDKs for each release tag. PyPI uses trusted publishing from the `pypi` environment. npm uses the `NPM_TOKEN` secret.
+The `publish sdk` workflow publishes the three SDKs for each release tag. PyPI uses trusted publishing from the `pypi` environment. npm uses the `NPM_TOKEN` secret, and crates.io uses the `CARGO_REGISTRY_TOKEN` secret.
 
 ### MCP server for AI agents
 
