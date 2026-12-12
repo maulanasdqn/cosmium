@@ -1,0 +1,143 @@
+# cosmium patch: 0044-move-canvas-noise-along-edge-coverage
+# Authored: 2026-12-12
+# Chromium base: 158.0.8127.37
+#
+# Describe the detection vector this patch fixes:
+# - target file(s): third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h
+# - what changed: The canvas noise from patch 0043 moves a selected edge
+#                 pixel one step toward one of the two neighbors that make it
+#                 an edge. Each channel moves by 1 when its difference to that
+#                 neighbor is at least half of the largest difference, so a
+#                 gray pixel stays gray and a pixel between two colors stays
+#                 on the line between them. The hash mixes the seed, the pixel
+#                 and its 4 neighbors, not the position, so the same drawing
+#                 gets the same noise at each position. The pixel and its 4
+#                 neighbors must be opaque, so getImageData() and toDataURL()
+#                 still give the same value (issue #67).
+# - profile fields read: canvas.seed (through --cosmium-canvas-seed)
+# - test: scripts/test-fingerprint.sh probes canvas_noise_shape and canvas_text_shape
+#
+diff --git a/third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h b/third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h
+index 4d21f89..cfb74f6 100644
+--- a/third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h
++++ b/third_party/blink/renderer/platform/graphics/cosmium_canvas_noise.h
+@@ -89,18 +89,22 @@ inline bool IsSamePixel(const uint8_t* a, const uint8_t* b) {
+   return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3];
+ }
+ 
+-inline bool IsNeighborDifferent(const uint8_t* src, size_t src_row_bytes,
+-                                int bpp, int src_x, int src_y, int dx, int dy,
+-                                int canvas_x, int canvas_y, int canvas_width,
+-                                int canvas_height) {
++inline const uint8_t* GetNeighborPixel(const uint8_t* src,
++                                       size_t src_row_bytes, int bpp,
++                                       int src_x, int src_y, int dx, int dy,
++                                       int canvas_x, int canvas_y,
++                                       int canvas_width, int canvas_height) {
+   const int nx = canvas_x + dx;
+   const int ny = canvas_y + dy;
+   if (nx < 0 || ny < 0 || nx >= canvas_width || ny >= canvas_height)
+-    return false;
+-  const uint8_t* center = src + src_y * src_row_bytes + src_x * bpp;
+-  const uint8_t* neighbor =
+-      src + (src_y + dy) * src_row_bytes + (src_x + dx) * bpp;
+-  return !IsSamePixel(center, neighbor);
++    return src + src_y * src_row_bytes + src_x * bpp;
++  return src + (src_y + dy) * src_row_bytes + (src_x + dx) * bpp;
++}
++
++inline uint64_t GetPixelKey(const uint8_t* pixel, int r_index, int b_index) {
++  return (static_cast<uint64_t>(pixel[r_index]) << 16) |
++         (static_cast<uint64_t>(pixel[1]) << 8) |
++         static_cast<uint64_t>(pixel[b_index]);
+ }
+ 
+ inline void ApplyCanvasNoise(uint8_t* out, size_t out_row_bytes, int width,
+@@ -113,6 +117,7 @@ inline void ApplyCanvasNoise(uint8_t* out, size_t out_row_bytes, int width,
+ 
+   const int r_index = is_bgra ? 2 : 0;
+   const int b_index = 2 - r_index;
++  const int offsets[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+   for (int y = 0; y < height; ++y) {
+     for (int x = 0; x < width; ++x) {
+       const int canvas_x = origin_x + x;
+@@ -128,39 +133,50 @@ inline void ApplyCanvasNoise(uint8_t* out, size_t out_row_bytes, int width,
+       if (IsPureChannel(original[0]) && IsPureChannel(original[1]) &&
+           IsPureChannel(original[2]))
+         continue;
+-      const bool is_horizontal_edge =
+-          IsNeighborDifferent(src, src_row_bytes, bpp, src_x, src_y, -1, 0,
+-                              canvas_x, canvas_y, canvas_width,
+-                              canvas_height) &&
+-          IsNeighborDifferent(src, src_row_bytes, bpp, src_x, src_y, 1, 0,
+-                              canvas_x, canvas_y, canvas_width, canvas_height);
+-      const bool is_vertical_edge =
+-          IsNeighborDifferent(src, src_row_bytes, bpp, src_x, src_y, 0, -1,
+-                              canvas_x, canvas_y, canvas_width,
+-                              canvas_height) &&
+-          IsNeighborDifferent(src, src_row_bytes, bpp, src_x, src_y, 0, 1,
+-                              canvas_x, canvas_y, canvas_width, canvas_height);
++      const uint8_t* neighbors[4];
++      bool is_opaque = true;
++      for (int i = 0; i < 4; ++i) {
++        neighbors[i] = GetNeighborPixel(
++            src, src_row_bytes, bpp, src_x, src_y, offsets[i][0],
++            offsets[i][1], canvas_x, canvas_y, canvas_width, canvas_height);
++        is_opaque = is_opaque && neighbors[i][3] == 255;
++      }
++      if (!is_opaque)
++        continue;
++      const bool is_horizontal_edge = !IsSamePixel(original, neighbors[0]) &&
++                                      !IsSamePixel(original, neighbors[1]);
++      const bool is_vertical_edge = !IsSamePixel(original, neighbors[2]) &&
++                                    !IsSamePixel(original, neighbors[3]);
+       if (!is_horizontal_edge && !is_vertical_edge)
+         continue;
+-      const uint64_t color =
+-          (static_cast<uint64_t>(original[r_index]) << 16) |
+-          (static_cast<uint64_t>(original[1]) << 8) |
+-          static_cast<uint64_t>(original[b_index]);
+-      const uint64_t position =
+-          (static_cast<uint64_t>(static_cast<uint32_t>(canvas_x)) << 32) |
+-          static_cast<uint64_t>(static_cast<uint32_t>(canvas_y));
+-      const uint64_t hash = MixNoiseHash(
+-          seed ^ MixNoiseHash(position ^
+-                              MixNoiseHash(color + 0x9e3779b97f4a7c15ULL)));
++      uint64_t hash =
++          MixNoiseHash(seed ^ GetPixelKey(original, r_index, b_index));
++      for (int i = 0; i < 4; ++i) {
++        hash = MixNoiseHash(
++            hash ^ (GetPixelKey(neighbors[i], r_index, b_index) +
++                    0x9e3779b97f4a7c15ULL * static_cast<uint64_t>(i + 1)));
++      }
+       if ((hash & 3) != 0)
+         continue;
+-      const int channel = static_cast<int>((hash >> 8) % 3);
+-      const int index = channel == 0 ? r_index : (channel == 1 ? 1 : b_index);
+-      const int delta = ((hash >> 16) & 1) ? 1 : -1;
+-      int value = original[index] + delta;
+-      if (value < 0 || value > 255)
+-        value = original[index] - delta;
+-      out[y * out_row_bytes + x * bpp + index] = static_cast<uint8_t>(value);
++      const bool use_vertical =
++          is_vertical_edge && (!is_horizontal_edge || ((hash >> 8) & 1));
++      const int side = static_cast<int>((hash >> 9) & 1);
++      const uint8_t* target = neighbors[(use_vertical ? 2 : 0) + side];
++      int diff[3];
++      int largest = 0;
++      for (int c = 0; c < 3; ++c) {
++        diff[c] = static_cast<int>(target[c]) - static_cast<int>(original[c]);
++        largest = std::max(largest, diff[c] < 0 ? -diff[c] : diff[c]);
++      }
++      if (largest == 0)
++        continue;
++      uint8_t* pixel = out + y * out_row_bytes + x * bpp;
++      for (int c = 0; c < 3; ++c) {
++        const int magnitude = diff[c] < 0 ? -diff[c] : diff[c];
++        if (magnitude * 2 < largest)
++          continue;
++        pixel[c] = static_cast<uint8_t>(original[c] + (diff[c] < 0 ? -1 : 1));
++      }
+     }
+   }
+ }
