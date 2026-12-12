@@ -260,7 +260,7 @@ The Python SDK (`sdk/python`) and the Node SDK (`sdk/node`) wrap these routes an
 
 ```bash
 pip install cosmium
-npm install cosmium
+npm install @psudevteam/cosmium
 ```
 
 The `publish sdk` workflow publishes both SDKs for each release tag. PyPI uses trusted publishing from the `pypi` environment. npm uses the `NPM_TOKEN` secret.
