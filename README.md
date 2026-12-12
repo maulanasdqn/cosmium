@@ -255,6 +255,15 @@ page = browser.contexts[0].new_page()
 - Each session has its own data dir, so two sessions with the same profile do not share cookies.
 - `COSMIUM_MAX_SESSIONS` (default 4) limits open sessions; one more gives `429`. A session closes `COSMIUM_SESSION_TTL_SECS` (default 1800) after it opens, and all sessions close when the server stops.
 
+The Python SDK (`sdk/python`) and the Node SDK (`sdk/node`) wrap these routes and the scrape API. Each SDK README has examples.
+
+```bash
+pip install cosmium
+npm install cosmium
+```
+
+The `publish sdk` workflow publishes both SDKs for each release tag. PyPI uses trusted publishing from the `pypi` environment. npm uses the `NPM_TOKEN` secret.
+
 ### MCP server for AI agents
 
 `cosmium mcp` is an MCP server on stdio. An AI agent (Claude Code, Claude Desktop, Cursor, Codex) can use it to open stealth browsers and drive them.
@@ -442,22 +451,24 @@ Add `--flag <switch>` (repeatable) for host switches, for example the SwiftShade
 
 The `detection report` workflow runs the script on a GitHub runner without a GPU, under Xvfb, after each release. It attaches `detection-report-linux-nogpu.md` to the release. When the browser tarball is uploaded after the release, run the workflow by hand with the tag.
 
-**Latest results** (2026-12-10, Chromium `158.0.8127.37` with patches 0001–0040, a RunPod CPU host without a GPU, SwiftShader, headful under Xvfb, no proxy):
+**Latest results** (2026-12-11, release `v0.7.3`, Chromium `158.0.8127.37` with patches 0001–0043, a GitHub runner without a GPU, SwiftShader, headful under Xvfb, no proxy):
 
 | Profile | CreepJS | Pixelscan | BrowserLeaks | Sannysoft | BrowserScan |
 |---|---|---|---|---|---|
 | linux_rx580_en-us | warn | FAIL | pass | pass | pass |
-| macos_m2_en-us | pass | FAIL | pass | pass | pass |
-| macos_m3_pro_en-us | pass | FAIL | pass | pass | pass |
+| macos_m2_en-us | pass | warn | pass | pass | pass |
+| macos_m3_pro_en-us | pass | warn | pass | pass | pass |
 | win10_intel_uhd_en-us | pass | FAIL | pass | pass | pass |
 | win11_gtx1660_en-gb | pass | FAIL | pass | pass | pass |
 | win11_rtx3060_en-us | pass | FAIL | pass | pass | pass |
 | win11_rtx4070_ja-jp | pass | FAIL | pass | pass | pass |
 | win11_rx6700_de-de | pass | FAIL | pass | pass | pass |
 
+Each release has the full report in `detection-report-linux-nogpu.md`.
+
 - CreepJS: headless 0% and stealth 0% for every profile. Like-headless is 38%, and 50% for the Linux profile, which gives the warning.
-- Pixelscan: "inconsistent", because of "Timezone spoofed" and "Masking detected". The test host had no proxy, so the exit IP was in a different timezone than the profile. Pixelscan also says "No automated behavior detected". Run with a proxy in the profile region and `--geo-sync` to test the timezone part ([#46](https://github.com/maulanasdqn/cosmium/issues/46)).
-- Sannysoft: 30 or 31 rows pass and none fail. 4 profiles warn on `TRANSPARENT_PIXEL`.
+- Pixelscan: "inconsistent". The canvas check passes since patch 0043. "Masking detected" comes from the fonts check, because the runner does not have the Windows and macOS fonts of the profiles. "Timezone spoofed" comes from the exit IP, because the runner has no proxy. Run on a host with the profile fonts, with a proxy in the profile region and `--geo-sync`, to remove both. Pixelscan also says "No automated behavior detected". The macOS profiles get "warn", because the page did not give a result in time.
+- Sannysoft: 31 rows pass and none fail.
 - BrowserScan: "Normal" for all 15 checks.
 
 ### Profile → flags mapping
