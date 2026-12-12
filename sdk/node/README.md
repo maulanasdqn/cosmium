@@ -1,9 +1,9 @@
-# cosmium (Node)
+# @cosmium/sdk (Node)
 
 A Node client for a Cosmium server (`cosmium serve`). It needs Node 18 or later and has no dependencies. Playwright and Puppeteer are optional.
 
 ```bash
-npm install cosmium
+npm install @cosmium/sdk
 ```
 
 The client reads `COSMIUM_URL` (default `http://localhost:3000`) and `COSMIUM_API_KEY` (default `dev-key`).
@@ -11,7 +11,7 @@ The client reads `COSMIUM_URL` (default `http://localhost:3000`) and `COSMIUM_AP
 ## Scrape a page
 
 ```js
-import { Client } from 'cosmium';
+import { Client } from '@cosmium/sdk';
 
 const client = new Client();
 const result = await client.scrape('https://example.com', 'win11_rtx3060_en-us', {
@@ -29,7 +29,7 @@ Other options go to `POST /api/v1/scrape` as they are, for example `screenshot`,
 
 ```js
 import { chromium } from 'playwright-core';
-import { Client } from 'cosmium';
+import { Client } from '@cosmium/sdk';
 
 const client = new Client();
 const session = await client.openSession('win11_rtx3060_en-us', { proxy: 'http://user:pass@host:3128' });
