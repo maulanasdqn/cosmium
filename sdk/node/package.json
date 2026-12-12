@@ -1,6 +1,6 @@
 {
   "name": "cosmium",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Node client for the Cosmium stealth browser server",
   "type": "module",
   "main": "./src/index.js",

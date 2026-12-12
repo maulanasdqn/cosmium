@@ -341,7 +341,7 @@ Each release attaches the patched browser for Linux x86_64 as `cosmium-browser-l
 To attach the newest build to a release, run the `copy browser` workflow with the release tag. It copies the tarball from the prerelease, checks the sha256, and starts the detection report:
 
 ```sh
-gh workflow run copy-browser.yml -f tag=v0.7.3
+gh workflow run copy-browser.yml -f tag=v0.7.4
 ```
 
 ```bash
@@ -555,8 +555,8 @@ let flags = profile_to_flags(&profile);
 
 ## Status
 
-- The 44 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.3 ships the Linux x86_64 browser.
-- `scripts/test-fingerprint.sh` passes on the v0.7.3 browser with the `win11_rtx3060_en-us` profile on a host without a GPU.
+- The 44 patches apply to Chromium `158.0.8127.37` and compile. Release v0.7.4 ships the Linux x86_64 browser.
+- `scripts/test-fingerprint.sh` passes on the v0.7.4 browser with the `win11_rtx3060_en-us` profile on a host without a GPU.
 - `cargo test --workspace` passes, and `cargo clippy --workspace --all-targets -- -D warnings` is clean.
 - Code style: no comments, max 200 lines per `.rs` file (enforced by CI).
 
