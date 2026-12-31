@@ -21,6 +21,10 @@ pub struct ScrapePage {
 }
 
 #[derive(Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent opt-in flags of one scrape"
+)]
 pub struct ScrapePageInput {
     pub profile: PathBuf,
     pub binary: PathBuf,
@@ -34,6 +38,7 @@ pub struct ScrapePageInput {
     pub wait_for_api: Option<String>,
     pub geo_sync: bool,
     pub proxy_guard: ProxyGuard,
+    pub block_media: bool,
 }
 
 pub struct ScrapePageOutput {
@@ -103,6 +108,7 @@ fn request_for(input: &ScrapePageInput, proxy: Option<ProxyConfig>) -> ScrapeReq
         workflow: input.workflow.clone(),
         proxy,
         wait_for_api: input.wait_for_api.clone(),
+        block_media: input.block_media,
     }
 }
 

@@ -18,7 +18,7 @@ const API_CAPTURE_TIMEOUT_SECS: u64 = 30;
 
 impl ChromiumScraper {
     pub(crate) async fn drive(&self, page: &Page, request: &ScrapeRequest) -> ScrapedPage {
-        let _interceptor = NetworkInterceptor::start(page).await;
+        let _interceptor = NetworkInterceptor::start(page, request.block_media).await;
 
         let session_dir = crate::domain::runtime::session_cache_dir();
         let host = datadome::url_host(&request.url);

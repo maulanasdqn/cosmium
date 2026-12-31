@@ -266,6 +266,29 @@ cargo add cosmium-client
 
 The `publish sdk` workflow publishes the three SDKs for each release tag. PyPI uses trusted publishing from the `pypi` environment. npm uses the `NPM_TOKEN` secret, and crates.io uses the `CARGO_REGISTRY_TOKEN` secret.
 
+### Scrape capacity and memory
+
+`POST /api/v1/scrape` has a gate. The gate keeps parallel scrapes in one server below the memory limit of the container.
+
+- `COSMIUM_MAX_SCRAPES` (default 4) is the maximum number of scrapes that run at one time. A request above it waits in a queue.
+- `COSMIUM_SCRAPE_QUEUE_SECS` (default 30) is the maximum queue time. After this time, the server returns `503` with `Retry-After: 5`.
+- `COSMIUM_MAX_MEMORY_PERCENT` (default 85) refuses a new scrape with `503` when the container uses this much of its memory limit. The server reads the cgroup (v2 or v1) and does not count the inactive file cache. `0` turns the check off. If the container has no memory limit, the check does nothing.
+- The memory check runs only before a scrape starts. A scrape that already runs can still use more memory.
+
+When you get `503`, retry later or send the request to another server.
+
+Set `"block_media": true` in the scrape request to block pictures, videos and fonts. Use it when the page script needs only the text or the JSON answers. The CLI flag is `--block-media`.
+
+One long page uses much memory. A Meta Ad Library page with a scroll script of 55 s (about 216 ads) used about 1.15 to 1.4 GiB at its peak in one container, without `block_media`. Use these values as a start, and measure your own pages:
+
+| Container memory limit | `COSMIUM_MAX_SCRAPES` for long scroll scripts |
+|---|---|
+| 2 GiB | 1 |
+| 3 GiB | 1 |
+| 4 GiB | 2 |
+
+Short page loads without a scroll script use much less memory, so a higher value is safe for them. The effect of `block_media` on this memory is not measured yet.
+
 ### MCP server for AI agents
 
 `cosmium mcp` is an MCP server on stdio. An AI agent (Claude Code, Claude Desktop, Cursor, Codex) can use it to open stealth browsers and drive them.
@@ -517,6 +540,9 @@ An excerpt:
 | `OPENROUTER_TITLE` | _(unset)_ | optional `X-Title` header |
 | `COSMIUM_MAX_SESSIONS` | `4` | `serve`: most browser sessions open at one time |
 | `COSMIUM_SESSION_TTL_SECS` | `1800` | `serve`: a browser session closes this many seconds after it opens |
+| `COSMIUM_MAX_SCRAPES` | `4` | `serve`: most scrapes that run at one time |
+| `COSMIUM_SCRAPE_QUEUE_SECS` | `30` | `serve`: most seconds a scrape waits for a free slot before `503` |
+| `COSMIUM_MAX_MEMORY_PERCENT` | `85` | `serve`: refuse a new scrape with `503` above this percent of the memory limit; `0` turns it off |
 
 A `.env` at repo root is auto-loaded.
 

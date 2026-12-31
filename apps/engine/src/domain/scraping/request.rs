@@ -10,6 +10,7 @@ pub struct ScrapeRequest {
     pub workflow: Vec<WorkflowStep>,
     pub proxy: Option<ProxyConfig>,
     pub wait_for_api: Option<String>,
+    pub block_media: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

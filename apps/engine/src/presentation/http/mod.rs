@@ -23,7 +23,7 @@ use tower_http::cors::CorsLayer;
 
 use crate::domain::llm::LlmClient;
 use crate::domain::profile::ProfileRepository;
-use crate::infrastructure::scraping::{BrowserPool, SessionStore};
+use crate::infrastructure::scraping::{BrowserPool, ScrapeGate, SessionStore};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -36,6 +36,7 @@ pub struct AppState {
     pub results: Arc<crate::infrastructure::results::ResultStore>,
     pub browsers: Arc<BrowserPool>,
     pub sessions: Arc<SessionStore>,
+    pub gate: Arc<ScrapeGate>,
 }
 
 const RESULT_BODY_LIMIT: usize = 64 * 1024 * 1024;

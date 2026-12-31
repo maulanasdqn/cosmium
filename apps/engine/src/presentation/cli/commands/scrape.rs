@@ -24,6 +24,10 @@ pub enum RotationArg {
 }
 
 #[derive(Debug, Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent opt-in command-line flags"
+)]
 pub struct ScrapePageArgs {
     #[arg(long)]
     pub profile: PathBuf,
@@ -77,6 +81,9 @@ pub struct ScrapePageArgs {
     #[arg(long)]
     pub geo_sync: bool,
 
+    #[arg(long)]
+    pub block_media: bool,
+
     #[command(flatten)]
     pub guard: ProxyGuardArgs,
 }
@@ -129,6 +136,7 @@ async fn execute_page(args: ScrapePageArgs, state: &CliState) -> Result<()> {
             policy: args.guard.proxy_policy,
             is_proxy_required: args.guard.require_proxy,
         },
+        block_media: args.block_media,
     };
     let outcome = uc.execute_with_retries(&input, args.retries).await;
     browsers.shutdown().await;

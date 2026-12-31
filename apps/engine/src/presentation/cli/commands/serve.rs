@@ -6,7 +6,9 @@ use clap::Args;
 use crate::infrastructure::llm::OpenRouterClient;
 use crate::infrastructure::llm::openrouter::OpenRouterConfig;
 use crate::infrastructure::results::{ResultStore, Retention};
-use crate::infrastructure::scraping::{BrowserPool, PoolLimits, SessionLimits, SessionStore};
+use crate::infrastructure::scraping::{
+    BrowserPool, GateLimits, PoolLimits, ScrapeGate, SessionLimits, SessionStore,
+};
 use crate::presentation::cli::state::CliState;
 use crate::presentation::http::AppState;
 
@@ -63,6 +65,15 @@ pub struct ServeArgs {
 
     #[arg(long, default_value_t = 1800, env = "COSMIUM_SESSION_TTL_SECS")]
     pub session_ttl_secs: u64,
+
+    #[arg(long, default_value_t = 4, env = "COSMIUM_MAX_SCRAPES", value_parser = clap::value_parser!(u16).range(1..))]
+    pub max_scrapes: u16,
+
+    #[arg(long, default_value_t = 30, env = "COSMIUM_SCRAPE_QUEUE_SECS")]
+    pub scrape_queue_secs: u64,
+
+    #[arg(long, default_value_t = 85, env = "COSMIUM_MAX_MEMORY_PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
+    pub max_memory_percent: u8,
 }
 
 impl ServeArgs {
@@ -72,6 +83,14 @@ impl ServeArgs {
             max_pages: self.browser_max_pages,
             max_age: std::time::Duration::from_secs(self.browser_max_age_secs),
             idle_ttl: std::time::Duration::from_secs(self.browser_idle_secs),
+        }
+    }
+
+    const fn gate_limits(&self) -> GateLimits {
+        GateLimits {
+            max_scrapes: self.max_scrapes as usize,
+            queue_wait: std::time::Duration::from_secs(self.scrape_queue_secs),
+            max_memory_percent: self.max_memory_percent,
         }
     }
 
@@ -107,6 +126,7 @@ fn host_of(url: &str) -> &str {
 pub async fn execute(args: ServeArgs, state: &CliState) -> Result<()> {
     let browsers = BrowserPool::start(args.pool_limits());
     let sessions = SessionStore::start(args.session_limits());
+    let gate = Arc::new(ScrapeGate::new(args.gate_limits()));
     let binary = args.binary.unwrap_or_else(|| state.binary.clone());
 
     let llm = build_llm(
@@ -133,6 +153,7 @@ pub async fn execute(args: ServeArgs, state: &CliState) -> Result<()> {
         )),
         browsers,
         sessions,
+        gate,
     };
 
     println!(

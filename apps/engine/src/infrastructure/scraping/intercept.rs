@@ -3,7 +3,7 @@ use chromiumoxide::cdp::browser_protocol::fetch::{
     ContinueRequestParams, EnableParams, EventRequestPaused, FailRequestParams, RequestPattern,
     RequestStage,
 };
-use chromiumoxide::cdp::browser_protocol::network::ErrorReason;
+use chromiumoxide::cdp::browser_protocol::network::{ErrorReason, ResourceType};
 use futures_util::StreamExt;
 
 use crate::domain::scraping::private_net::targets_private_network;
@@ -30,12 +30,15 @@ const BLOCKED_DOMAINS: &[&str] = &[
 
 const BLOCKED_EXTENSIONS: &[&str] = &[".woff2", ".woff", ".ttf", ".otf"];
 
+const MEDIA_TYPES: [ResourceType; 3] =
+    [ResourceType::Image, ResourceType::Media, ResourceType::Font];
+
 pub struct NetworkInterceptor {
     task: tokio::task::JoinHandle<()>,
 }
 
 impl NetworkInterceptor {
-    pub async fn start(page: &Page) -> Option<Self> {
+    pub async fn start(page: &Page, block_media: bool) -> Option<Self> {
         let patterns = vec![
             RequestPattern::builder()
                 .request_stage(RequestStage::Request)
@@ -80,6 +83,15 @@ impl NetworkInterceptor {
                     tracing::warn!(url = %url, "blocked request to a private network address");
                     continue;
                 }
+                if block_media && is_media(&event.resource_type) {
+                    let _ = page_clone
+                        .execute(FailRequestParams::new(
+                            event.request_id.clone(),
+                            ErrorReason::BlockedByClient,
+                        ))
+                        .await;
+                    continue;
+                }
                 if should_block(url) {
                     let _ = page_clone
                         .execute(FailRequestParams::new(
@@ -97,7 +109,10 @@ impl NetworkInterceptor {
             }
         });
 
-        tracing::info!("network interceptor started, blocking trackers & fonts");
+        tracing::info!(
+            block_media,
+            "network interceptor started, blocking trackers & fonts"
+        );
         Some(Self { task })
     }
 }
@@ -108,6 +123,10 @@ impl Drop for NetworkInterceptor {
     }
 }
 
+fn is_media(kind: &ResourceType) -> bool {
+    MEDIA_TYPES.contains(kind)
+}
+
 fn should_block(url: &str) -> bool {
     let lower = url.to_lowercase();
     BLOCKED_DOMAINS.iter().any(|d| lower.contains(d))
@@ -116,7 +135,20 @@ fn should_block(url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::should_block;
+    use chromiumoxide::cdp::browser_protocol::network::ResourceType;
+
+    use super::{is_media, should_block};
+
+    #[test]
+    fn media_types_are_pictures_videos_and_fonts() {
+        assert!(is_media(&ResourceType::Image));
+        assert!(is_media(&ResourceType::Media));
+        assert!(is_media(&ResourceType::Font));
+        assert!(!is_media(&ResourceType::Xhr));
+        assert!(!is_media(&ResourceType::Fetch));
+        assert!(!is_media(&ResourceType::Script));
+        assert!(!is_media(&ResourceType::Document));
+    }
 
     #[test]
     fn blocks_tracking() {

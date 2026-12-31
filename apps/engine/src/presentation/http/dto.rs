@@ -36,6 +36,8 @@ pub struct ScrapeRequest {
     pub geo_sync: bool,
     #[serde(default)]
     pub proxy_guard: ProxyGuard,
+    #[serde(default)]
+    pub block_media: bool,
 }
 
 #[derive(Debug, Serialize)]
