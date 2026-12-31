@@ -4,6 +4,7 @@ pub mod chromium_scraper;
 pub mod cookies;
 pub mod datadome;
 pub mod fetch;
+pub mod gate;
 pub mod intercept;
 pub mod network;
 pub mod pool;
@@ -23,6 +24,7 @@ pub mod warmup;
 pub mod workflow;
 
 pub use chromium_scraper::ChromiumScraper;
+pub use gate::{GateLimits, ScrapeGate};
 pub use intercept::NetworkInterceptor;
 pub use pool::{BrowserPool, PoolLimits};
 pub use proxy::ProxyForwarder;

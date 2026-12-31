@@ -35,6 +35,7 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | upstream | The proxy or tunnel that the local forwarder sends browser traffic to. |
 | wireguard | A VPN protocol. Cosmium runs a WireGuard tunnel in its own process and uses it as an upstream. |
 | client | An SDK object that sends requests to the HTTP API of a Cosmium server. |
+| gate | The limit on parallel scrapes and on memory use that the server checks before a scrape starts. |
 
 ## Technical verbs
 

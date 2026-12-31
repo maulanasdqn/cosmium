@@ -22,6 +22,7 @@ export interface ScrapeOptions extends ProxyOptions {
   wait_for_api?: string;
   retries?: number;
   geo_sync?: boolean;
+  block_media?: boolean;
   [key: string]: unknown;
 }
 

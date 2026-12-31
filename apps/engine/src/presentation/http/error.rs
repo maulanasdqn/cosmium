@@ -1,7 +1,9 @@
 use axum::Json;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
 
 use crate::domain::profile::ProfileError;
+use crate::domain::scraping::CapacityError;
 
 use super::dto::ErrorResponse;
 
@@ -15,6 +17,20 @@ pub fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
             error: message.into(),
         }),
     )
+}
+
+const RETRY_AFTER_SECS: &str = "5";
+
+pub fn capacity_refused(e: &CapacityError) -> Response {
+    tracing::info!(reason = %e, "refused a scrape request");
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        [(header::RETRY_AFTER, RETRY_AFTER_SECS)],
+        Json(ErrorResponse {
+            error: e.to_string(),
+        }),
+    )
+        .into_response()
 }
 
 pub fn internal(e: impl std::fmt::Display) -> ApiError {

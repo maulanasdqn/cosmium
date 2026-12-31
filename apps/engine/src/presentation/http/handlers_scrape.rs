@@ -4,6 +4,7 @@ use std::time::Instant;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 
 use crate::application::use_cases::scrape_page::{ScrapePage, ScrapePageInput, ScrapePageOutput};
 use crate::domain::scraping::proxy_pool::{ProxyPoolConfig, RotationStrategy};
@@ -13,30 +14,38 @@ use crate::infrastructure::scraping::ProxyPool;
 
 use super::AppState;
 use super::dto::{ErrorResponse, ScrapeRequest, ScrapeResponse};
+use super::error::{ApiError, ApiResult, api_error, capacity_refused};
 
-pub async fn scrape(
-    State(state): State<AppState>,
-    Json(mut req): Json<ScrapeRequest>,
-) -> Result<Json<ScrapeResponse>, (StatusCode, Json<ErrorResponse>)> {
+pub async fn scrape(State(state): State<AppState>, Json(mut req): Json<ScrapeRequest>) -> Response {
+    if let Err(e) = validate_request(&mut req) {
+        return e.into_response();
+    }
+    let _permit = match state.gate.enter().await {
+        Ok(permit) => permit,
+        Err(e) => return capacity_refused(&e),
+    };
+    match run_scrape(&state, req).await {
+        Ok(body) => body.into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+fn validate_request(req: &mut ScrapeRequest) -> Result<(), ApiError> {
     if req.url.is_empty() || req.url.len() > 4096 {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "invalid url".into(),
-            }),
-        ));
+        return Err(api_error(StatusCode::BAD_REQUEST, "invalid url"));
     }
     if !req.url.starts_with("http://") && !req.url.starts_with("https://") {
-        return Err((
+        return Err(api_error(
             StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "url must use http or https".into(),
-            }),
+            "url must use http or https",
         ));
     }
     req.wait_ms = req.wait_ms.min(60_000);
     req.retries = req.retries.min(5);
+    Ok(())
+}
 
+async fn run_scrape(state: &AppState, req: ScrapeRequest) -> ApiResult<ScrapeResponse> {
     let started = Instant::now();
     let workflow = build_workflow(&req);
     let pool = build_pool(&req);
@@ -60,6 +69,7 @@ pub async fn scrape(
         wait_for_api: req.wait_for_api.clone(),
         geo_sync: req.geo_sync,
         proxy_guard: req.proxy_guard,
+        block_media: req.block_media,
     };
     let uc = ScrapePage::new(Arc::clone(&state.profile_repo), Arc::clone(&state.browsers));
     let (r, attempts) = uc

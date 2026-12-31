@@ -1,3 +1,4 @@
+pub mod capacity;
 pub mod detection;
 pub mod error;
 pub mod exit;
@@ -11,6 +12,7 @@ pub mod session;
 pub mod validation;
 pub mod workflow;
 
+pub use capacity::{CapacityError, MemoryUsage};
 pub use error::{ScrapeError, ScrapeResult};
 pub use exit::{ExitInfo, ExitMismatch, find_exit_mismatches};
 pub use page::{PageCookie, ScrapedPage};
